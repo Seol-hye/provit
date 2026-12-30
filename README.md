@@ -35,6 +35,49 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 ---
 
+## 🔄 개인 전환 작업
+
+팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot와 Gradle 기반으로 전환했습니다.
+
+| 구분 | 팀 프로젝트 | 전환 후 |
+|---|---|---|
+| Backend | Spring Framework MVC 5.3.39 | Spring Boot 3.5.16 |
+| Build Tool | Maven | Gradle |
+| Web Server | 외장 Tomcat 9 | 내장 Tomcat |
+| 설정 방식 | XML (`web.xml`, `root-context.xml`, `servlet-context.xml`) | `application.yml`, Java Config |
+| Servlet API | `javax.*` | `jakarta.*` |
+
+- 기존 API와 화면 동작을 유지하면서 전환
+- Oracle 설치 없이 실행할 수 있는 로컬 프로필(H2) 추가
+- 외장 Tomcat에서만 동작하던 MyBatis 조건식 수정
+
+---
+
+## ▶ 실행 방법
+
+JDK 17과 Node.js가 필요하며, 로컬 프로필을 사용하면 Oracle 없이 실행할 수 있습니다. (Windows PowerShell 기준)
+
+**1. 백엔드** (`http://localhost:8080`)
+
+```powershell
+cd backend
+.\gradlew.bat bootRun "--args=--spring.profiles.active=local"
+```
+
+**2. 프론트엔드** (`http://localhost:5173`)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+- 체험용 계정은 `backend/src/main/resources/application-local.yml`에서 확인할 수 있습니다.
+- AI 모의 면접과 이력서 첨삭을 실행하려면 OpenAI API 키가 필요합니다.
+- Oracle을 사용할 때는 `backend/src/main/resources`의 설정 가이드에 따라 `database.properties`와 `api.properties`를 만든 뒤 `--args` 없이 실행합니다.
+
+---
+
 ## 👩‍💻 담당 역할
 
 ### 1. 공통 레이아웃 및 메인 페이지 구현
@@ -100,7 +143,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 ## 🏗 프로젝트 개발 구조
 
-Provit은 Spring Boot 기반 백엔드와 React 기반 프론트엔드를 분리하여 개발했습니다.
+Provit은 Spring Boot 기반 백엔드와 React 기반 프론트엔드를 분리한 구조입니다.
 
 | 구성 | 역할 |
 |---|---|
@@ -115,7 +158,7 @@ Provit은 Spring Boot 기반 백엔드와 React 기반 프론트엔드를 분리
 
 ## 💭 프로젝트 회고
 
-Provit 프로젝트를 통해 React와 Spring Boot를 연동하는 풀스택 웹 애플리케이션의 개발 과정을 경험했습니다.
+Provit 프로젝트를 통해 React와 Spring MVC를 연동하는 풀스택 웹 애플리케이션의 개발 과정을 경험했습니다.
 
 회원가입, 로그인, 마이페이지 기능을 구현하면서 프론트엔드 화면과 백엔드 API를 연결하고, 사용자 입력과 서버 응답에 따라 화면을 처리하는 과정을 익힐 수 있었습니다.
 
