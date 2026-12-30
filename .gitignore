@@ -49,6 +49,10 @@ bin/
 *.war
 *.ear
 
+# Gradle (wrapper는 저장소에 포함)
+.gradle/
+!**/gradle/wrapper/gradle-wrapper.jar
+
 # Node / Frontend
 node_modules/
 **/node_modules/

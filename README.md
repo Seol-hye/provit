@@ -1,6 +1,6 @@
 # 🚀 Provit (프로빗) | AI 기반 통합 취업 지원 플랫폼
 
-> Spring MVC와 React 19 기반의 AI 취업 준비 지원 웹 애플리케이션
+> Spring Boot와 React 19 기반의 AI 취업 준비 지원 웹 애플리케이션
 
 ## 🎬 프로젝트 시연 영상
 
@@ -22,15 +22,15 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 | 구분 | 기술 |
 |---|---|
-| Backend | Java 17, Spring Framework MVC 5.3.39 |
-| Web Server | Apache Tomcat 9 |
+| Backend | Java 17, Spring Boot 3.5.16 |
+| Web Server | Spring Boot 내장 Tomcat |
 | Database | Oracle Database 19c |
 | Persistence | MyBatis, HikariCP |
 | Frontend | React 19, JavaScript, Vite |
 | Routing | React Router |
 | API Communication | Axios |
 | UI | Bootstrap 5, Lucide Icons |
-| Build Tools | Maven, npm |
+| Build Tools | Gradle, npm |
 | Collaboration | Git, GitHub, Pull Request, Code Review |
 
 ---
@@ -100,22 +100,22 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 ## 🏗 프로젝트 개발 구조
 
-Provit은 Spring MVC 기반 백엔드와 React 기반 프론트엔드를 분리하여 개발했습니다.
+Provit은 Spring Boot 기반 백엔드와 React 기반 프론트엔드를 분리하여 개발했습니다.
 
 | 구성 | 역할 |
 |---|---|
 | React | 사용자 화면 및 인터랙션 구현 |
 | Axios | 프론트엔드와 백엔드 간 API 통신 |
-| Spring MVC | API 요청 처리 및 비즈니스 로직 연결 |
+| Spring Boot | API 요청 처리 및 비즈니스 로직 연결 |
 | MyBatis | 데이터베이스 연동 및 SQL 처리 |
 | Oracle Database | 사용자 및 서비스 데이터 관리 |
-| Apache Tomcat | 백엔드 애플리케이션 실행 |
+| 내장 Tomcat | 백엔드 애플리케이션 실행 |
 
 ---
 
 ## 💭 프로젝트 회고
 
-Provit 프로젝트를 통해 React와 Spring MVC를 연동하는 풀스택 웹 애플리케이션의 개발 과정을 경험했습니다.
+Provit 프로젝트를 통해 React와 Spring Boot를 연동하는 풀스택 웹 애플리케이션의 개발 과정을 경험했습니다.
 
 회원가입, 로그인, 마이페이지 기능을 구현하면서 프론트엔드 화면과 백엔드 API를 연결하고, 사용자 입력과 서버 응답에 따라 화면을 처리하는 과정을 익힐 수 있었습니다.
 

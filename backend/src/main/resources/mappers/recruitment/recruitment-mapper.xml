@@ -88,6 +88,66 @@
             )
     </insert>
 
+    <!-- 내장 DB(local 프로필)용: H2는 파라미터 타입을 명시해야 한다. -->
+    <insert id="mergeRecruitment" databaseId="h2" parameterType="com.provit.dto.recruitment.RecruitmentDTO">
+        MERGE INTO T_RECRUITMENT TARGET
+        USING (
+            SELECT 
+                CAST(#{saraminJobId} AS VARCHAR2(50)) AS SARAMIN_JOB_ID,
+                CAST(#{companyName} AS VARCHAR2(200)) AS COMPANY_NAME,
+                CAST(#{title} AS VARCHAR2(400)) AS TITLE,
+                CAST(#{jobUrl} AS VARCHAR2(500)) AS JOB_URL,
+                CAST(#{locationName, jdbcType=VARCHAR} AS VARCHAR2(200)) AS LOCATION_NAME,
+                CAST(#{jobName, jdbcType=VARCHAR} AS VARCHAR2(300)) AS JOB_NAME,
+                CAST(#{experienceLevel, jdbcType=VARCHAR} AS VARCHAR2(100)) AS EXPERIENCE_LEVEL,
+                CAST(#{expirationDate, jdbcType=TIMESTAMP} AS DATE) AS EXPIRATION_DATE,
+                CAST(#{closeType, jdbcType=VARCHAR} AS VARCHAR2(50)) AS CLOSE_TYPE,
+                NVL(#{isActive, jdbcType=NUMERIC}, 1) AS IS_ACTIVE
+            FROM DUAL
+        ) SOURCE
+        ON (TARGET.SARAMIN_JOB_ID = SOURCE.SARAMIN_JOB_ID)
+        WHEN MATCHED THEN
+            UPDATE SET 
+                TARGET.COMPANY_NAME = SOURCE.COMPANY_NAME,
+                TARGET.TITLE = SOURCE.TITLE,
+                TARGET.JOB_URL = SOURCE.JOB_URL,
+                TARGET.LOCATION_NAME = SOURCE.LOCATION_NAME,
+                TARGET.JOB_NAME = SOURCE.JOB_NAME,
+                TARGET.EXPERIENCE_LEVEL = SOURCE.EXPERIENCE_LEVEL,
+                TARGET.EXPIRATION_DATE = SOURCE.EXPIRATION_DATE,
+                TARGET.CLOSE_TYPE = SOURCE.CLOSE_TYPE,
+                TARGET.IS_ACTIVE = SOURCE.IS_ACTIVE
+        WHEN NOT MATCHED THEN
+            INSERT (
+                RECRUITMENT_NUM,
+                SARAMIN_JOB_ID,
+                COMPANY_NAME,
+                TITLE,
+                JOB_URL,
+                LOCATION_NAME,
+                JOB_NAME,
+                EXPERIENCE_LEVEL,
+                EXPIRATION_DATE,
+                CLOSE_TYPE,
+                IS_ACTIVE,
+                CREATED_AT
+            )
+            VALUES (
+                SEQ_T_RECRUITMENT.NEXTVAL,
+                SOURCE.SARAMIN_JOB_ID,
+                SOURCE.COMPANY_NAME,
+                SOURCE.TITLE,
+                SOURCE.JOB_URL,
+                SOURCE.LOCATION_NAME,
+                SOURCE.JOB_NAME,
+                SOURCE.EXPERIENCE_LEVEL,
+                SOURCE.EXPIRATION_DATE,
+                SOURCE.CLOSE_TYPE,
+                SOURCE.IS_ACTIVE,
+                SYSDATE
+            )
+    </insert>
+
     <!-- 2. 채용 공고 페이징 & 필터링 목록 조회 (로그인 시 isScrapped 포함) -->
     <select id="selectRecruitmentList" parameterType="com.provit.dto.recruitment.RecruitmentSearchDTO" resultType="com.provit.dto.recruitment.RecruitmentDTO">
         SELECT 

@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.provit.common.ResponseCode;
 import com.provit.dto.response.ApiResponse;
@@ -105,6 +107,18 @@ public class GlobalExceptionHandler {
 		log.warn("데이터 무결성 제약조건 위반: {}", e.getMostSpecificCause().getMessage());
 		ApiResponse<String> response = new ApiResponse<>(ResponseCode.BAD_REQUEST, "이미 사용 중인 이메일 또는 닉네임입니다.");
 		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	/**
+	 * 존재하지 않는 URL 또는 정적 파일 요청 (404 Not Found)
+	 */
+	@ExceptionHandler({ NoHandlerFoundException.class, NoResourceFoundException.class })
+	public ResponseEntity<ApiResponse<String>> handleUrlNotFound(Exception e) {
+		log.debug("존재하지 않는 경로 요청: {}", e.getMessage());
+		ApiResponse<String> response = new ApiResponse<>(ResponseCode.NOT_FOUND, null);
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		return new ResponseEntity<>(response, headers, HttpStatus.NOT_FOUND);
 	}
 
 	/**

@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: provit-backend
+  config:
+    # 개인별 DB 접속 정보와 API 키 (Git에 올라가지 않음, 파일이 없어도 기동 가능)
+    import:
+      - optional:classpath:database.properties
+      - optional:classpath:api.properties
+
+  datasource:
+    driver-class-name: ${db.driverClassName:oracle.jdbc.OracleDriver}
+    url: ${db.url:jdbc:oracle:thin:@localhost:1521:orcl}
+    username: ${db.username:c##provit}
+    password: ${db.password:1234}
+    hikari:
+      maximum-pool-size: ${db.maxPoolSize:10}
+      minimum-idle: ${db.minIdle:2}
+      idle-timeout: 30000
+      connection-timeout: 30000
+      # DB 연결이 실패해도 서버 기동이 중단되지 않도록 설정
+      initialization-fail-timeout: -1
+
+  mail:
+    host: ${mail.host:smtp.gmail.com}
+    port: ${mail.port:587}
+    username: ${mail.username:}
+    password: ${mail.password:}
+    default-encoding: UTF-8
+    properties:
+      "[mail.transport.protocol]": smtp
+      "[mail.smtp.auth]": ${mail.smtp.auth:true}
+      "[mail.smtp.starttls.enable]": ${mail.smtp.starttls.enable:true}
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+  jackson:
+    serialization:
+      # @JsonFormat이 없는 Date 필드를 기존과 같이 숫자(timestamp)로 응답
+      write-dates-as-timestamps: true
+
+  web:
+    resources:
+      # 정적 리소스는 WebConfig에 등록한 /uploads 경로만 제공
+      add-mappings: false
+
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+mybatis:
+  config-location: classpath:mybatis-config.xml
+  mapper-locations: classpath*:mappers/**/*.xml
+  type-aliases-package: com.provit.dto

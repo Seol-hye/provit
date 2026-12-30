@@ -54,7 +54,7 @@
                 BLOCKED_DATE = NULL
             </if>
             <if test="blockDays > 0 and blockDays &lt; 9999">
-                BLOCKED_DATE = SYSDATE + #{blockDays}
+                BLOCKED_DATE = SYSDATE + CAST(#{blockDays} AS NUMBER)
             </if>
             <if test="blockDays == 9999">
                 BLOCKED_DATE = TO_DATE('2099-12-31', 'YYYY-MM-DD')

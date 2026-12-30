@@ -136,7 +136,7 @@ public class OracleMainResumeTest {
         jwt.init();
         var cookies = new AuthCookieService();
         ReflectionTestUtils.setField(cookies, "cookieName", "provit_access");
-        var cookie = new javax.servlet.http.Cookie("provit_access", jwt.createToken(users.selectByUserNum(7L)));
+        var cookie = new jakarta.servlet.http.Cookie("provit_access", jwt.createToken(users.selectByUserNum(7L)));
         var mvc = MockMvcBuilders.standaloneSetup(new MainResumeController(service))
                 .setCustomArgumentResolvers(new LoginUserArgumentResolver(jwt, cookies))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();

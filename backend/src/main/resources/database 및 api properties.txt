@@ -3,7 +3,7 @@
 ================================================================================
 
 보안 및 개인별 개발 환경 차이로 인해 아래 2개 파일은 Git(.gitignore)에 올라가지 않습니다.
-프로젝트를 clone 또는 pull 받은 후, 이클립스에서 서버를 실행하기 전에
+프로젝트를 clone 또는 pull 받은 후, 서버를 실행하기 전에
 반드시 아래 내용을 복사하여 각각 파일을 생성해 주세요!
 
 생성 위치: backend/src/main/resources/
@@ -76,9 +76,9 @@ file.upload.base-dir=D:/fileStorage_Provit
    - api.properties
    두 파일이 정상적으로 생성되었는지 확인합니다.
 
-2. 이클립스에서 프로젝트 우클릭 -> Maven -> Update Project (Alt + F5) 실행합니다.
+2. IDE에서 Gradle 프로젝트를 새로고침합니다. (이클립스: Gradle -> Refresh Gradle Project, VS Code: Java: Reload Projects)
 
-3. Tomcat 9 서버를 시작(Start)하고, 브라우저에서 아래 주소로 접속해 정상 구동을 확인합니다:
+3. ProvitApplication을 실행하거나 backend 폴더에서 gradlew.bat bootRun을 실행하고(별도 Tomcat 설치 불필요), 브라우저에서 아래 주소로 접속해 정상 구동을 확인합니다:
    http://localhost:8080/api/health
    -> {"status": "UP", ...} JSON이 나오면 백엔드 준비 완료!
 
