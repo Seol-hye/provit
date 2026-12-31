@@ -106,17 +106,17 @@ public class JwtProvider {
     }
 
     /**
-     * 토큰 유효성 및 만료 여부 검증 (토큰 자체는 로그에 남기지 않음)
+     * Access Token을 검증하고 해당 회원을 반환 (유효하지 않으면 null, 토큰 자체는 로그에 남기지 않음)
      */
-    public boolean validateToken(String token) {
-        return validateToken(token, "access");
+    public UserDTO getAuthenticatedUser(String token) {
+        return verify(token, "access");
     }
 
     public boolean validateRefreshToken(String token) {
-        return validateToken(token, "refresh");
+        return verify(token, "refresh") != null;
     }
 
-    private boolean validateToken(String token, String expectedTokenType) {
+    private UserDTO verify(String token, String expectedTokenType) {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(secretKey)
@@ -126,25 +126,26 @@ public class JwtProvider {
 
             Long userNum = Long.parseLong(claims.getSubject());
             if (!expectedTokenType.equals(claims.get("tokenType", String.class))) {
-                return false;
+                return null;
             }
             Object tokenVersionValue = claims.get("tokenVersion");
             if (!(tokenVersionValue instanceof Number)) {
-                return false;
+                return null;
             }
 
             // 서버 재시작 뒤에도 유지되는 DB 버전으로 토큰을 검증한다.
             UserDTO user = userDAO.selectByUserNum(userNum);
-            return user != null
+            boolean valid = user != null
                     && (user.getUserIsDeleted() == null || user.getUserIsDeleted() == 0)
                     && user.getUserTokenVersion() != null
                     && user.getUserTokenVersion().intValue() == ((Number) tokenVersionValue).intValue();
+            return valid ? user : null;
         } catch (ExpiredJwtException e) {
             log.warn("만료된 JWT 토큰입니다.");
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("유효하지 않거나 위조된 JWT 토큰입니다: {}", e.getClass().getSimpleName());
         }
-        return false;
+        return null;
     }
 
     /**
@@ -186,15 +187,6 @@ public class JwtProvider {
     public String getUserEmail(String token) {
         Claims claims = getClaims(token);
         return claims.get("email", String.class);
-    }
-
-    /**
-     * 토큰에서 회원 권한(USER_TYPE: USER, ADMIN) 추출
-     */
-    public String getUserRole(String token) {
-        Claims claims = getClaims(token);
-        String role = claims.get("role", String.class);
-        return role != null ? role : "USER";
     }
 
     public long getExpirationTime() {

@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.provit.common.annotation.LoginUser;
-import com.provit.common.ResponseCode;
 
 /**
  * 프론트엔드(React)의 요청을 받는 게시판 컨트롤러 (웨이터 역할)
@@ -58,7 +57,6 @@ public class PostController {
     public ApiResponse<PageResponseDTO<PostDTO>> getMyPostList(
             @ModelAttribute PostSearchDTO searchDto,
             @LoginUser Long userNum) {
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
         searchDto.setAuthorUserNum(userNum);
         return ApiResponse.success(postService.getPostList(searchDto));
     }
@@ -136,7 +134,6 @@ public class PostController {
     public ApiResponse<java.util.Map<String, Object>> togglePostLike(
             @org.springframework.web.bind.annotation.PathVariable Long postNum,
             @LoginUser Long userNum) {
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
         java.util.Map<String, Object> result = postService.togglePostLike(postNum, userNum);
         return ApiResponse.success(result);
     }
@@ -146,7 +143,6 @@ public class PostController {
      */
     @org.springframework.web.bind.annotation.PostMapping
     public ApiResponse<Long> createPost(@org.springframework.web.bind.annotation.RequestBody PostDTO postDto, @LoginUser Long userNum) {
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
         postDto.setUserNum(userNum);
         Long createdPostNum = postService.createPost(postDto);
         return ApiResponse.success(createdPostNum);
@@ -160,7 +156,6 @@ public class PostController {
             @org.springframework.web.bind.annotation.PathVariable Long postNum, 
             @org.springframework.web.bind.annotation.RequestBody PostDTO postDto,
             @LoginUser Long userNum) {
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
         // 안전을 위해 URL의 번호를 DTO에 세팅합니다.
         postDto.setPostNum(postNum);
         postDto.setUserNum(userNum);
@@ -175,7 +170,6 @@ public class PostController {
     public ApiResponse<Void> deletePost(
             @org.springframework.web.bind.annotation.PathVariable Long postNum,
             @LoginUser Long userNum) {
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
         postService.deletePost(postNum, userNum);
         return ApiResponse.success();
     }

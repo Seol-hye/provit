@@ -1,12 +1,12 @@
 package com.provit.controller.file;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,12 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.provit.common.ResponseCode;
-import com.provit.common.auth.AuthCookieService;
 import com.provit.common.file.FileCategory;
 import com.provit.dto.file.FileUploadResponseDTO;
 import com.provit.dto.response.ApiResponse;
+import com.provit.security.ProvitUserDetails;
 import com.provit.service.file.FileUploadService;
-import com.provit.util.jwt.JwtProvider;
 
 /**
  * 공통 파일 업로드/삭제 REST API 컨트롤러
@@ -38,49 +37,36 @@ public class FileUploadController {
     private static final Logger log = LoggerFactory.getLogger(FileUploadController.class);
 
     private final FileUploadService fileUploadService;
-    private final JwtProvider jwtProvider;
-    private final AuthCookieService authCookieService;
 
     @Autowired
     public FileUploadController(
-            FileUploadService fileUploadService,
-            JwtProvider jwtProvider,
-            AuthCookieService authCookieService) {
+            FileUploadService fileUploadService) {
         this.fileUploadService = fileUploadService;
-        this.jwtProvider = jwtProvider;
-        this.authCookieService = authCookieService;
     }
 
     /**
      * 카테고리별 단일 파일 업로드 API
      * DB 테이블의 고유 NUM 값을 전달받아 파일명(예: {targetId}_{난수}_{원본파일명})으로 명명합니다.
-     * JWT 인증 및 리소스 소유권을 철저히 검증합니다.
+     * 로그인 여부는 SecurityConfig에서, 리소스 소유권은 서비스에서 검증합니다.
      */
     @PostMapping("/{category}")
     public ResponseEntity<ApiResponse<FileUploadResponseDTO>> uploadFile(
-            HttpServletRequest request,
+            @AuthenticationPrincipal ProvitUserDetails loginUser,
             @PathVariable("category") String categoryName,
             @RequestParam(value = "targetId", required = false) Long targetId,
             @RequestParam("file") MultipartFile file) {
 
-        // 1. JWT 인증 검증 (비로그인 사용자 차단)
-        String token = extractToken(request);
-        if (token == null) {
-            log.warn(">> [/api/upload/{}] 인증되지 않은 사용자의 업로드 시도 차단", categoryName);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null));
-        }
-        Long authUserNum = jwtProvider.getUserNum(token);
-        String authRole = jwtProvider.getUserRole(token);
+        Long authUserNum = loginUser.getUserNum();
+        String authRole = loginUser.getRole();
 
         log.info(">> [/api/upload/{}] 파일 업로드 요청 수신: authUserNum={}, role={}, targetId={}, 파일명={}, 크기={} bytes",
                 categoryName, authUserNum, authRole, targetId, file != null ? file.getOriginalFilename() : "null", file != null ? file.getSize() : 0);
 
         try {
-            // 2. 카테고리 Enum 변환
+            // 1. 카테고리 Enum 변환
             FileCategory category = FileCategory.fromString(categoryName);
 
-            // 3. targetId 처리
+            // 2. targetId 처리
             // PROFILE: 타인 프로필 변조 방지를 위해 무조건 로그인 사용자의 userNum으로 강제 고정
             if (category == FileCategory.PROFILE) {
                 targetId = authUserNum;
@@ -91,7 +77,7 @@ public class FileUploadController {
                 }
             }
 
-            // 4. DB 존재 여부 및 리소스 소유권 검증 후 파일 저장 (고유 NUM + 난수 결합 명명)
+            // 3. DB 존재 여부 및 리소스 소유권 검증 후 파일 저장 (고유 NUM + 난수 결합 명명)
             FileUploadResponseDTO responseDTO = fileUploadService.uploadFile(
                     file, category, targetId, authUserNum, authRole);
 
@@ -114,23 +100,16 @@ public class FileUploadController {
 
     /**
      * 카테고리별 저장된 파일 삭제 API
-     * JWT 인증 및 본인 파일(또는 관리자) 소유권 검증을 통과해야만 물리 파일이 삭제됩니다.
+     * 본인 파일(또는 관리자) 소유권 검증을 통과해야만 물리 파일이 삭제됩니다.
      */
     @DeleteMapping("/{category}/{savedFileName}")
     public ResponseEntity<ApiResponse<String>> deleteFile(
-            HttpServletRequest request,
+            @AuthenticationPrincipal ProvitUserDetails loginUser,
             @PathVariable("category") String categoryName,
             @PathVariable("savedFileName") String savedFileName) {
 
-        // 1. JWT 인증 검증 (비로그인 사용자 차단)
-        String token = extractToken(request);
-        if (token == null) {
-            log.warn(">> [/api/upload/{}/{}] 비인증 사용자의 파일 삭제 시도 차단", categoryName, savedFileName);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null));
-        }
-        Long authUserNum = jwtProvider.getUserNum(token);
-        String authRole = jwtProvider.getUserRole(token);
+        Long authUserNum = loginUser.getUserNum();
+        String authRole = loginUser.getRole();
 
         log.info(">> [/api/upload/{}/{}] 파일 삭제 요청 수신: authUserNum={}, role={}",
                 categoryName, savedFileName, authUserNum, authRole);
@@ -157,14 +136,5 @@ public class FileUploadController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(ResponseCode.INTERNAL_SERVER_ERROR, null));
         }
-    }
-
-    /**
-     * HttpOnly 인증 쿠키의 토큰을 추출하고 유효성을 검증합니다.
-     */
-    private String extractToken(HttpServletRequest request) {
-        String token = authCookieService.getAccessToken(request).orElse(null);
-        if (token == null) return null;
-        return jwtProvider.validateToken(token) ? token : null;
     }
 }

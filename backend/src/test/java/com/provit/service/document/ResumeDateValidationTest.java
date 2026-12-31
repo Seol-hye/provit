@@ -17,11 +17,11 @@ import org.junit.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
+import com.provit.security.SecuredMvc;
+import com.provit.dto.auth.UserDTO;
 import com.provit.controller.document.DocumentController;
 import com.provit.dao.document.DocumentDAO;
 import com.provit.dto.document.CareerDTO;
@@ -131,13 +131,13 @@ public class ResumeDateValidationTest {
 
     private MockMvc mvc(ResumeDetailDTO request, AtomicInteger writes) {
         JwtProvider jwt = new JwtProvider(null) {
-            @Override public boolean validateToken(String token) { return "owner".equals(token); }
-            @Override public Long getUserNum(String token) { return 7L; }
+            @Override public UserDTO getAuthenticatedUser(String token) {
+                return "owner".equals(token) ? UserDTO.builder().userNum(7L).build() : null;
+            }
         };
         var cookies = new AuthCookieService();
         ReflectionTestUtils.setField(cookies, "cookieName", "provit_access");
-        return MockMvcBuilders.standaloneSetup(new DocumentController(service(request, writes), jwt, cookies))
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        return SecuredMvc.of(new DocumentController(service(request, writes)), jwt, cookies);
     }
 
     private ResumeDetailDTO request() {

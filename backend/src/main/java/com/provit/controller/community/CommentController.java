@@ -6,7 +6,6 @@ import com.provit.service.community.CommentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.provit.common.annotation.LoginUser;
-import com.provit.common.ResponseCode;
 
 import java.util.List;
 
@@ -39,8 +38,6 @@ public class CommentController {
             @RequestBody CommentDTO commentDto,
             @LoginUser Long userNum) {
         
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
-        
         // URL의 postNum을 DTO에 강제 주입하여 무결성 유지
         commentDto.setPostNum(postNum);
         commentDto.setUserNum(userNum);
@@ -58,8 +55,6 @@ public class CommentController {
             @RequestBody CommentDTO commentDto,
             @LoginUser Long userNum) {
             
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
-            
         commentDto.setPostNum(postNum);
         commentDto.setCommentNum(commentNum);
         commentDto.setUserNum(userNum);
@@ -75,8 +70,6 @@ public class CommentController {
             @PathVariable Long postNum,
             @PathVariable Long commentNum,
             @LoginUser Long userNum) {
-            
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
             
         commentService.deleteComment(commentNum, userNum);
         return ApiResponse.success();

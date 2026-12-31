@@ -32,8 +32,8 @@ dependencies {
     testAndDevelopmentOnly platform('io.zonky.test.postgres:embedded-postgres-binaries-bom:18.7.0')
     testAndDevelopmentOnly 'io.zonky.test:embedded-postgres:2.2.3'
 
-    // 비밀번호 암호화 (BCrypt)
-    implementation 'org.springframework.security:spring-security-crypto'
+    // 인증·권한 검사와 비밀번호 암호화 (BCrypt)
+    implementation 'org.springframework.boot:spring-boot-starter-security'
 
     // JJWT (JSON Web Token)
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

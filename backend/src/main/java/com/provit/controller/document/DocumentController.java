@@ -3,7 +3,6 @@ package com.provit.controller.document;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
@@ -24,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.provit.common.ResponseCode;
-import com.provit.common.auth.AuthCookieService;
+import com.provit.common.annotation.LoginUser;
 import com.provit.dto.document.CoverLetterDTO;
 import com.provit.dto.document.DocumentSummaryDTO;
 import com.provit.dto.document.PortfolioCreateRequestDTO;
@@ -32,38 +31,23 @@ import com.provit.dto.document.PortfolioDTO;
 import com.provit.dto.document.ResumeDetailDTO;
 import com.provit.dto.response.ApiResponse;
 import com.provit.service.document.DocumentService;
-import com.provit.util.jwt.JwtProvider;
-import io.jsonwebtoken.JwtException;
 
 @RestController
 @RequestMapping("/api/documents")
 public class DocumentController {
 
     private final DocumentService documentService;
-    private final JwtProvider jwtProvider;
-    private final AuthCookieService authCookieService;
 
     @Autowired
     public DocumentController(
-            DocumentService documentService,
-            JwtProvider jwtProvider,
-            AuthCookieService authCookieService) {
+            DocumentService documentService) {
         this.documentService = documentService;
-        this.jwtProvider = jwtProvider;
-        this.authCookieService = authCookieService;
     }
 
     @PostMapping("/resumes")
     public ResponseEntity<ApiResponse<ResumeDetailDTO>> createResume(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @RequestBody ResumeDetailDTO resumeDetail) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         ResumeDetailDTO savedResume = documentService.createResume(
                 Math.toIntExact(userNum), resumeDetail);
         return new ResponseEntity<>(
@@ -73,15 +57,8 @@ public class DocumentController {
 
     @PostMapping(value = "/portfolios", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<PortfolioDTO>> createPortfolio(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @ModelAttribute PortfolioCreateRequestDTO portfolioRequest) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         PortfolioDTO savedPortfolio = documentService.createPortfolio(
                 Math.toIntExact(userNum), portfolioRequest);
         return new ResponseEntity<>(
@@ -91,15 +68,8 @@ public class DocumentController {
 
     @PostMapping("/cover-letters")
     public ResponseEntity<ApiResponse<CoverLetterDTO>> createCoverLetter(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @RequestBody CoverLetterDTO coverLetter) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         CoverLetterDTO savedCoverLetter = documentService.createCoverLetter(
                 Math.toIntExact(userNum), coverLetter);
         return new ResponseEntity<>(
@@ -109,16 +79,9 @@ public class DocumentController {
 
     @PutMapping("/resumes/{resumeNum}")
     public ResponseEntity<ApiResponse<ResumeDetailDTO>> updateResume(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int resumeNum,
             @RequestBody ResumeDetailDTO resumeDetail) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         ResumeDetailDTO updatedResume = documentService.updateResume(
                 Math.toIntExact(userNum), resumeNum, resumeDetail);
         return new ResponseEntity<>(
@@ -127,16 +90,9 @@ public class DocumentController {
 
     @PutMapping("/cover-letters/{letterNum}")
     public ResponseEntity<ApiResponse<CoverLetterDTO>> updateCoverLetter(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int letterNum,
             @RequestBody CoverLetterDTO coverLetter) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         CoverLetterDTO updatedCoverLetter = documentService.updateCoverLetter(
                 Math.toIntExact(userNum), letterNum, coverLetter);
         return new ResponseEntity<>(
@@ -145,74 +101,39 @@ public class DocumentController {
 
     @DeleteMapping("/resumes/{resumeNum}")
     public ResponseEntity<ApiResponse<Void>> deleteResume(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int resumeNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         documentService.deleteResume(Math.toIntExact(userNum), resumeNum);
         return new ResponseEntity<>(ApiResponse.<Void>success(), HttpStatus.OK);
     }
 
     @DeleteMapping("/cover-letters/{letterNum}")
     public ResponseEntity<ApiResponse<Void>> deleteCoverLetter(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int letterNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         documentService.deleteCoverLetter(Math.toIntExact(userNum), letterNum);
         return new ResponseEntity<>(ApiResponse.<Void>success(), HttpStatus.OK);
     }
 
     @DeleteMapping("/portfolios/{portfolioNum}")
     public ResponseEntity<ApiResponse<Void>> deletePortfolio(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int portfolioNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         documentService.deletePortfolio(Math.toIntExact(userNum), portfolioNum);
         return new ResponseEntity<>(ApiResponse.<Void>success(), HttpStatus.OK);
     }
 
     @GetMapping("/resumes/{resumeNum}")
     public ResponseEntity<ApiResponse<ResumeDetailDTO>> getResume(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int resumeNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         ResumeDetailDTO resume = documentService.getResume(Math.toIntExact(userNum), resumeNum);
         return new ResponseEntity<>(ApiResponse.success(ResponseCode.SUCCESS, resume), HttpStatus.OK);
     }
 
     @GetMapping("/resumes")
     public ResponseEntity<ApiResponse<List<DocumentSummaryDTO>>> getResumeList(
-            HttpServletRequest request) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
+            @LoginUser Long userNum) {
         List<DocumentSummaryDTO> resumes = documentService.getResumeSummaryList(
                 Math.toIntExact(userNum));
         return new ResponseEntity<>(ApiResponse.success(ResponseCode.SUCCESS, resumes), HttpStatus.OK);
@@ -220,15 +141,8 @@ public class DocumentController {
 
     @GetMapping("/cover-letters/{letterNum}")
     public ResponseEntity<ApiResponse<CoverLetterDTO>> getCoverLetter(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int letterNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         CoverLetterDTO coverLetter = documentService.getCoverLetter(
                 Math.toIntExact(userNum), letterNum);
         return new ResponseEntity<>(
@@ -237,14 +151,7 @@ public class DocumentController {
 
     @GetMapping("/cover-letters")
     public ResponseEntity<ApiResponse<List<DocumentSummaryDTO>>> getCoverLetterList(
-            HttpServletRequest request) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
+            @LoginUser Long userNum) {
         List<DocumentSummaryDTO> coverLetters = documentService.getCoverLetterSummaryList(
                 Math.toIntExact(userNum));
         return new ResponseEntity<>(
@@ -253,15 +160,8 @@ public class DocumentController {
 
     @GetMapping("/portfolios/{portfolioNum}")
     public ResponseEntity<ApiResponse<PortfolioDTO>> getPortfolio(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int portfolioNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
         PortfolioDTO portfolio = documentService.getPortfolio(
                 Math.toIntExact(userNum), portfolioNum);
         return new ResponseEntity<>(
@@ -270,14 +170,7 @@ public class DocumentController {
 
     @GetMapping("/portfolios")
     public ResponseEntity<ApiResponse<List<DocumentSummaryDTO>>> getPortfolioList(
-            HttpServletRequest request) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(
-                    new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null),
-                    HttpStatus.UNAUTHORIZED);
-        }
-
+            @LoginUser Long userNum) {
         List<DocumentSummaryDTO> portfolios = documentService.getPortfolioSummaryList(
                 Math.toIntExact(userNum));
         return new ResponseEntity<>(
@@ -286,13 +179,8 @@ public class DocumentController {
 
     @GetMapping(value = "/portfolios/{portfolioNum}/file", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<Resource> downloadPortfolio(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @PathVariable int portfolioNum) {
-        Long userNum = getAuthenticatedUserNum(request);
-        if (userNum == null) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }
-
         PortfolioDTO portfolio = documentService.getPortfolio(Math.toIntExact(userNum), portfolioNum);
         Resource file = documentService.getPortfolioFile(Math.toIntExact(userNum), portfolioNum);
         String filename = portfolio.getOriginalFileName() == null
@@ -306,15 +194,5 @@ public class DocumentController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(file);
-    }
-
-    private Long getAuthenticatedUserNum(HttpServletRequest request) {
-        String token = authCookieService.getAccessToken(request).orElse(null);
-        if (token == null) return null;
-        try {
-            return jwtProvider.validateToken(token) ? jwtProvider.getUserNum(token) : null;
-        } catch (JwtException | IllegalArgumentException exception) {
-            return null;
-        }
     }
 }

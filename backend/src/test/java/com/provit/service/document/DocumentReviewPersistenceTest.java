@@ -38,7 +38,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
-import com.provit.common.resolver.LoginUserArgumentResolver;
+import com.provit.dto.auth.UserDTO;
+import com.provit.security.SecuredMvc;
 import com.provit.controller.document.DocumentReviewController;
 import com.provit.dao.TestDatabase;
 import com.provit.dao.document.DocumentReviewDAO;
@@ -251,20 +252,13 @@ public class DocumentReviewPersistenceTest {
 	public void authenticatedRestRequestReturnsCreatedAndSavedRecordCanBeReadAgain() throws Exception {
 		JwtProvider jwt = new JwtProvider(null) {
 			@Override
-			public boolean validateToken(String token) {
-				return "owner".equals(token);
-			}
-
-			@Override
-			public Long getUserNum(String token) {
-				return 7L;
+			public UserDTO getAuthenticatedUser(String token) {
+				return "owner".equals(token) ? UserDTO.builder().userNum(7L).build() : null;
 			}
 		};
 		var cookies = new AuthCookieService();
 		ReflectionTestUtils.setField(cookies, "cookieName", "provit_access");
-		var mvc = MockMvcBuilders.standaloneSetup(new DocumentReviewController(service))
-				.setCustomArgumentResolvers(new LoginUserArgumentResolver(jwt, cookies))
-				.setControllerAdvice(new GlobalExceptionHandler()).build();
+		var mvc = SecuredMvc.of(new DocumentReviewController(service), jwt, cookies);
 		var mapper = new ObjectMapper();
 		var response = mvc
 				.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
@@ -469,20 +463,13 @@ public class DocumentReviewPersistenceTest {
 		});
 		JwtProvider jwt = new JwtProvider(null) {
 			@Override
-			public boolean validateToken(String token) {
-				return "owner".equals(token);
-			}
-
-			@Override
-			public Long getUserNum(String token) {
-				return 7L;
+			public UserDTO getAuthenticatedUser(String token) {
+				return "owner".equals(token) ? UserDTO.builder().userNum(7L).build() : null;
 			}
 		};
 		var cookies = new AuthCookieService();
 		ReflectionTestUtils.setField(cookies, "cookieName", "provit_access");
-		var mvc = MockMvcBuilders.standaloneSetup(new DocumentReviewController(failing))
-				.setCustomArgumentResolvers(new LoginUserArgumentResolver(jwt, cookies))
-				.setControllerAdvice(new GlobalExceptionHandler()).build();
+		var mvc = SecuredMvc.of(new DocumentReviewController(failing), jwt, cookies);
 		var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 				.post("/api/document-reviews").cookie(new Cookie("provit_access", "owner"))
 				.contentType(MediaType.APPLICATION_JSON).content(new ObjectMapper().writeValueAsString(request(false))))

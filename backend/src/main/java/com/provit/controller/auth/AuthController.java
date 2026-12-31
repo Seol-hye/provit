@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.provit.common.ResponseCode;
+import com.provit.common.annotation.LoginUser;
 import com.provit.common.auth.AuthCookieService;
 import com.provit.dao.auth.RefreshTokenDAO;
 import com.provit.dto.auth.EmailSendRequestDTO;
@@ -197,14 +198,7 @@ public class AuthController {
      * 7. 현재 로그인 유저 정보 조회 (토큰 검증 및 세션 복원)
      */
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<UserResponseDTO>> getMyProfile(HttpServletRequest request) {
-        String token = authCookieService.getAccessToken(request).orElse(null);
-        if (token == null) return unauthorizedProfileResponse(null);
-        if (!jwtProvider.validateToken(token)) {
-            return unauthorizedProfileResponse(token);
-        }
-
-        Long userNum = jwtProvider.getUserNum(token);
+    public ResponseEntity<ApiResponse<UserResponseDTO>> getMyProfile(@LoginUser Long userNum) {
         UserResponseDTO userProfile = authService.getUserProfile(userNum);
         ApiResponse<UserResponseDTO> response = new ApiResponse<>(ResponseCode.SUCCESS, userProfile);
         return new ResponseEntity<>(response, HttpStatus.OK);
@@ -213,16 +207,9 @@ public class AuthController {
     // JWT로 식별한 현재 로그인 회원만 자신의 닉네임/비밀번호를 수정한다.
     @PatchMapping("/me")
     public ResponseEntity<ApiResponse<UserResponseDTO>> updateMyProfile(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @RequestBody MyPageUpdateRequestDTO requestDTO) {
-        String token = authCookieService.getAccessToken(request).orElse(null);
-        if (token == null) return unauthorizedProfileResponse(null);
-        if (!jwtProvider.validateToken(token)) {
-            return unauthorizedProfileResponse(token);
-        }
-
         // 요청 본문의 회원 번호를 신뢰하지 않고 JWT의 회원 번호를 사용한다.
-        Long userNum = jwtProvider.getUserNum(token);
         UserResponseDTO updatedProfile = authService.updateMyProfile(userNum, requestDTO);
         ApiResponse<UserResponseDTO> response = new ApiResponse<>(ResponseCode.SUCCESS, updatedProfile);
         return new ResponseEntity<>(response, HttpStatus.OK);
@@ -231,15 +218,9 @@ public class AuthController {
     // JWT의 회원 번호와 현재 비밀번호를 모두 검증한 뒤 소프트 삭제 처리한다.
     @DeleteMapping("/me")
     public ResponseEntity<ApiResponse<Void>> withdrawMyAccount(
-            HttpServletRequest request,
+            @LoginUser Long userNum,
             @RequestBody WithdrawalRequestDTO requestDTO) {
-        String token = authCookieService.getAccessToken(request).orElse(null);
-        if (token == null) return unauthorizedResponse(null);
-        if (!jwtProvider.validateToken(token)) {
-            return unauthorizedResponse(token);
-        }
-
-        authService.withdrawMyAccount(jwtProvider.getUserNum(token), requestDTO);
+        authService.withdrawMyAccount(userNum, requestDTO);
         ApiResponse<Void> response = new ApiResponse<>(ResponseCode.SUCCESS_EMPTY, null);
         return new ResponseEntity<>(response, clearAuthCookies(), HttpStatus.OK);
     }
@@ -271,21 +252,5 @@ public class AuthController {
     private ResponseEntity<ApiResponse<Void>> unauthorizedRefreshResponse() {
         return new ResponseEntity<>(new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null), clearAuthCookies(),
                 HttpStatus.UNAUTHORIZED);
-    }
-
-    private ResponseEntity<ApiResponse<UserResponseDTO>> unauthorizedProfileResponse(String token) {
-        ResponseCode code = token == null ? ResponseCode.AUTH_UNAUTHORIZED
-                : jwtProvider.isTokenExpired(token) ? ResponseCode.AUTH_TOKEN_EXPIRED : ResponseCode.AUTH_TOKEN_INVALID;
-        HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.SET_COOKIE, authCookieService.clearAccessTokenCookie().toString());
-        return new ResponseEntity<>(new ApiResponse<>(code, null), headers, HttpStatus.UNAUTHORIZED);
-    }
-
-    private ResponseEntity<ApiResponse<Void>> unauthorizedResponse(String token) {
-        ResponseCode code = token == null ? ResponseCode.AUTH_UNAUTHORIZED
-                : jwtProvider.isTokenExpired(token) ? ResponseCode.AUTH_TOKEN_EXPIRED : ResponseCode.AUTH_TOKEN_INVALID;
-        HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.SET_COOKIE, authCookieService.clearAccessTokenCookie().toString());
-        return new ResponseEntity<>(new ApiResponse<>(code, null), headers, HttpStatus.UNAUTHORIZED);
     }
 }

@@ -30,18 +30,15 @@ import com.provit.dto.interview.InterviewAvailabilityDTO;
 import com.provit.dto.interview.InterviewSessionResponseDTO;
 import com.provit.dto.response.ApiResponse;
 import com.provit.service.interview.InterviewService;
-import com.provit.util.jwt.JwtProvider;
 
 @RestController
 @RequestMapping("/api/interview")
 public class InterviewController {
 
     private final InterviewService interviewService;
-    private final JwtProvider jwtProvider;
 
-    public InterviewController(InterviewService interviewService, JwtProvider jwtProvider) {
+    public InterviewController(InterviewService interviewService) {
         this.interviewService = interviewService;
-        this.jwtProvider = jwtProvider;
     }
 
     @GetMapping("/availability")
@@ -53,7 +50,6 @@ public class InterviewController {
     @GetMapping("/{historyNum}/session")
     public ResponseEntity<ApiResponse<InterviewSessionResponseDTO>> getSession(
             @LoginUser Long userNum, @PathVariable("historyNum") int historyNum) {
-        if (userNum == null) return unauthorizedResponse();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(
                 interviewService.getSession(Math.toIntExact(userNum), historyNum)));
     }
@@ -61,17 +57,12 @@ public class InterviewController {
     @DeleteMapping("/{historyNum}/session")
     public ResponseEntity<ApiResponse<Void>> discardSession(
             @LoginUser Long userNum, @PathVariable("historyNum") int historyNum) {
-        if (userNum == null) return unauthorizedResponse();
         interviewService.discardSession(Math.toIntExact(userNum), historyNum);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     @GetMapping("/documents")
     public ResponseEntity<ApiResponse<InterviewDocumentResponseDTO>> getDocuments(@LoginUser Long userNum) {
-        if (userNum == null) {
-            return unauthorizedResponse();
-        }
-
         return ResponseEntity.ok(ApiResponse.success(
                 interviewService.getInterviewDocuments(Math.toIntExact(userNum))));
     }
@@ -79,9 +70,6 @@ public class InterviewController {
     @PostMapping("/context")
     public ResponseEntity<ApiResponse<LlmInterviewContextDTO>> getContext(
             @LoginUser Long userNum, @RequestBody InterviewStartRequestDTO selection) {
-        if (userNum == null) {
-            return unauthorizedResponse();
-        }
         if (selection.getResumeNum() <= 0) {
             return ResponseEntity.badRequest().build();
         }
@@ -98,9 +86,6 @@ public class InterviewController {
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<InterviewStartResponseDTO>> startInterview(
             @LoginUser Long userNum, @RequestBody InterviewStartRequestDTO startRequest) {
-        if (userNum == null) {
-            return unauthorizedResponse();
-        }
         InterviewStartResponseDTO response = interviewService.startInterview(
                 Math.toIntExact(userNum), startRequest);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -111,10 +96,6 @@ public class InterviewController {
             @LoginUser Long userNum,
             @PathVariable int historyNum,
             @RequestBody InterviewAnswerRequestDTO answerRequest) {
-        if (userNum == null) {
-            return unauthorizedResponse();
-        }
-
         InterviewAnswerResponseDTO response = interviewService.submitAnswer(
                 Math.toIntExact(userNum), historyNum, answerRequest);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -124,7 +105,6 @@ public class InterviewController {
 
     @GetMapping("/results")
     public ResponseEntity<ApiResponse<List<InterviewResultDTO>>> getResults(@LoginUser Long userNum) {
-        if (userNum == null) return unauthorizedResponse();
         return ResponseEntity.ok(ApiResponse.success(
                 interviewService.getInterviewResultList(Math.toIntExact(userNum))));
     }
@@ -132,7 +112,6 @@ public class InterviewController {
     @GetMapping("/{historyNum}/record")
     public ResponseEntity<ApiResponse<InterviewRecordDTO>> getRecord(
             @LoginUser Long userNum, @PathVariable("historyNum") int historyNum) {
-        if (userNum == null) return unauthorizedResponse();
         int owner = Math.toIntExact(userNum);
         InterviewHistoryDTO history = interviewService.getInterviewHistory(historyNum, owner);
         InterviewResultDTO result = interviewService.getInterviewResult(historyNum, owner);
@@ -143,10 +122,5 @@ public class InterviewController {
         record.setHistory(history);
         record.setResult(result);
         return ResponseEntity.ok(ApiResponse.success(record));
-    }
-
-    private <T> ResponseEntity<ApiResponse<T>> unauthorizedResponse() {
-        return new ResponseEntity<>(
-                new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null), HttpStatus.UNAUTHORIZED);
     }
 }

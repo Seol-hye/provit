@@ -14,6 +14,11 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +33,7 @@ import com.provit.dto.auth.SignupRequestDTO;
 import com.provit.dto.auth.UserDTO;
 import com.provit.dto.auth.UserResponseDTO;
 import com.provit.dto.auth.WithdrawalRequestDTO;
+import com.provit.security.ProvitUserDetails;
 import com.provit.service.auth.AuthService;
 import com.provit.service.auth.MailService;
 import com.provit.util.CommonUtil;
@@ -45,6 +51,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
     private final MailService mailService;
+    private final AuthenticationManager authenticationManager;
 
     // 이메일 인증코드 캐시 (이메일 -> 인증코드 정보, 유효시간 3분)
     private final Map<String, VerificationCodeInfo> emailCodeMap = new ConcurrentHashMap<>();
@@ -74,11 +81,13 @@ public class AuthServiceImpl implements AuthService {
     public AuthServiceImpl(UserDAO userDAO,
                            PasswordEncoder passwordEncoder,
                            JwtProvider jwtProvider,
-                           MailService mailService) {
+                           MailService mailService,
+                           AuthenticationManager authenticationManager) {
         this.userDAO = userDAO;
         this.passwordEncoder = passwordEncoder;
         this.jwtProvider = jwtProvider;
         this.mailService = mailService;
+        this.authenticationManager = authenticationManager;
     }
 
     private static class VerificationCodeInfo {
@@ -444,32 +453,20 @@ public class AuthServiceImpl implements AuthService {
 
         String email = normalizeEmail(requestDTO.getUserEmail());
 
-        // 2. 이메일로 회원 조회
-        UserDTO user = userDAO.selectByEmail(email);
-        if (user == null) {
-            // 이메일 존재 여부가 노출되지 않도록 인증 실패 메시지를 통일한다.
+        // 2. 회원 조회, 정지 여부, BCrypt 비밀번호 확인 (SecurityConfig의 AuthenticationManager)
+        UserDTO user;
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, requestDTO.getUserPw()));
+            user = ((ProvitUserDetails) authentication.getPrincipal()).getUser();
+        } catch (LockedException e) {
+            throw new SecurityException(e.getMessage());
+        } catch (BadCredentialsException e) {
+            // 이메일 존재 여부와 탈퇴 여부가 노출되지 않도록 인증 실패 메시지를 통일한다.
             throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
         }
 
-        // 3. 탈퇴 계정 여부 확인
-        if (user.getUserIsDeleted() != null && user.getUserIsDeleted() == 1) {
-            // 탈퇴 여부로 이메일 존재 여부가 노출되지 않도록 일반 인증 실패 메시지를 사용한다.
-            throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
-        }
-
-        // 3-1. 정지된 계정 여부 확인 (BLOCKED_DATE 활용)
-        if (user.getBlockedDate() != null && user.getBlockedDate().after(new java.util.Date())) {
-            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy년 MM월 dd일");
-            throw new SecurityException("관리자에 의해 정지된 계정입니다. (정지 해제일: " + sdf.format(user.getBlockedDate()) + ")");
-        }
-
-        // 4. BCrypt 비밀번호 일치 검증
-        if (!passwordEncoder.matches(requestDTO.getUserPw(), user.getUserPw())) {
-            // 이메일 존재 여부가 노출되지 않도록 인증 실패 메시지를 통일한다.
-            throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
-        }
-
-        // 5. JWT Access Token 발급
+        // 3. JWT Access Token 발급
         String accessToken = jwtProvider.createToken(user);
         String refreshToken = jwtProvider.createRefreshToken(user);
 

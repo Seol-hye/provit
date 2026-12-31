@@ -60,7 +60,7 @@ React ← HTTP 201, ApiResponse<DocumentReviewResultDTO>
 
 ```http
 POST /api/document-reviews
-Authorization: Bearer <사용자 JWT>
+Cookie: provit_access=<사용자 JWT>
 Content-Type: application/json
 ```
 

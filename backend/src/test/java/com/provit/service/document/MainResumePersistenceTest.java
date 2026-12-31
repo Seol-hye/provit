@@ -11,14 +11,12 @@ import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.http.MediaType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
-import com.provit.common.resolver.LoginUserArgumentResolver;
+import com.provit.security.SecuredMvc;
 import com.provit.controller.document.MainResumeController;
 import com.provit.dao.TestDatabase;
 import com.provit.dao.auth.UserDAO;
@@ -71,9 +69,7 @@ public class MainResumePersistenceTest {
         var cookies = new AuthCookieService();
         ReflectionTestUtils.setField(cookies, "cookieName", "provit_access");
         var cookie = new jakarta.servlet.http.Cookie("provit_access", jwt.createToken(users.selectByUserNum(7L)));
-        var mvc = MockMvcBuilders.standaloneSetup(new MainResumeController(service))
-                .setCustomArgumentResolvers(new LoginUserArgumentResolver(jwt, cookies))
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        var mvc = SecuredMvc.of(new MainResumeController(service), jwt, cookies);
         var json = new ObjectMapper();
         var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .put("/api/documents/main-resume").cookie(cookie).contentType(MediaType.APPLICATION_JSON)

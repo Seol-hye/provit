@@ -31,7 +31,6 @@ public class DocumentReviewController {
     @PostMapping
     public ResponseEntity<ApiResponse<DocumentReviewResultDTO>> create(
             @LoginUser Long userNum, @RequestBody DocumentReviewRequestDTO request) {
-        if (userNum == null) return unauthorized();
         var result = reviewService.createReview(Math.toIntExact(userNum), request);
         return ResponseEntity.created(URI.create("/api/document-reviews/" + result.getReviewNum()))
                 .cacheControl(CacheControl.noStore()).body(ApiResponse.success(ResponseCode.CREATED, result));
@@ -40,21 +39,18 @@ public class DocumentReviewController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<DocumentReviewDTO>>> list(@LoginUser Long userNum,
             @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "20") int pageSize) {
-        if (userNum == null) return unauthorized();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(reviewService.getReviews(Math.toIntExact(userNum), offset, pageSize)));
     }
 
     @GetMapping("/{reviewNum}")
     public ResponseEntity<ApiResponse<DocumentReviewResultDTO>> detail(@LoginUser Long userNum, @PathVariable long reviewNum) {
-        if (userNum == null) return unauthorized();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(reviewService.getReview(Math.toIntExact(userNum), reviewNum)));
     }
 
     @GetMapping("/requests/{requestId}")
     public ResponseEntity<ApiResponse<DocumentReviewResultDTO>> requestDetail(@LoginUser Long userNum, @PathVariable String requestId) {
-        if (userNum == null) return unauthorized();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(reviewService.getReviewByRequestId(Math.toIntExact(userNum), requestId)));
     }
@@ -79,9 +75,5 @@ public class DocumentReviewController {
         error.put("reviewNum", exception.getReviewNum());
         return ResponseEntity.status(exception.getHttpStatus()).cacheControl(CacheControl.noStore())
                 .body(ApiResponse.error(ResponseCode.INTERNAL_SERVER_ERROR, error));
-    }
-
-    private <T> ResponseEntity<ApiResponse<T>> unauthorized() {
-        return ResponseEntity.status(401).cacheControl(CacheControl.noStore()).body(ApiResponse.error(ResponseCode.AUTH_UNAUTHORIZED));
     }
 }

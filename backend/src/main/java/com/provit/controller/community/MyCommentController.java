@@ -1,6 +1,5 @@
 package com.provit.controller.community;
 
-import com.provit.common.ResponseCode;
 import com.provit.common.annotation.LoginUser;
 import com.provit.dto.community.CommentDTO;
 import com.provit.dto.response.ApiResponse;
@@ -22,7 +21,6 @@ public class MyCommentController {
 
     @GetMapping("/me")
     public ApiResponse<List<CommentDTO>> getMyComments(@LoginUser Long userNum) {
-        if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
         return ApiResponse.success(commentService.getMyCommentList(userNum));
     }
 }

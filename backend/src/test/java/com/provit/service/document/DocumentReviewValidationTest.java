@@ -10,14 +10,13 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.springframework.test.util.ReflectionTestUtils;
-import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
-import com.provit.common.resolver.LoginUserArgumentResolver;
+import com.provit.dto.auth.UserDTO;
+import com.provit.security.SecuredMvc;
 import com.provit.controller.document.DocumentReviewController;
 import com.provit.dao.document.DocumentDAO;
 import com.provit.dao.document.DocumentReviewDAO;
@@ -93,14 +92,14 @@ public class DocumentReviewValidationTest {
                 (request, snapshots) -> { throw new AssertionError("Unexpected AI request"); },
                 transactionManager);
         JwtProvider jwt = new JwtProvider(null) {
-            @Override public boolean validateToken(String token) { return "owner".equals(token) || "other".equals(token); }
-            @Override public Long getUserNum(String token) { return "owner".equals(token) ? 7L : 8L; }
+            @Override public UserDTO getAuthenticatedUser(String token) {
+                return "owner".equals(token) ? UserDTO.builder().userNum(7L).build()
+                        : "other".equals(token) ? UserDTO.builder().userNum(8L).build() : null;
+            }
         };
         var cookies = new AuthCookieService();
         ReflectionTestUtils.setField(cookies, "cookieName", "provit_access");
-        mvc = MockMvcBuilders.standaloneSetup(new DocumentReviewController(service))
-                .setCustomArgumentResolvers(new LoginUserArgumentResolver(jwt, cookies))
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        mvc = SecuredMvc.of(new DocumentReviewController(service), jwt, cookies);
     }
 
     @Test

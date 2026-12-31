@@ -16,15 +16,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
 import com.provit.dao.auth.UserDAO;
 import com.provit.dao.document.DocumentDAO;
 import com.provit.dto.auth.UserDTO;
 import com.provit.dto.document.PortfolioDTO;
+import com.provit.security.SecuredMvc;
 import com.provit.service.document.impl.DocumentServiceImpl;
 import com.provit.service.document.storage.PortfolioFileStorage;
 import com.provit.util.jwt.JwtProvider;
@@ -83,8 +82,8 @@ public class PortfolioSecurityTest {
                     assertEquals(portfolio.getFileUrl(), args[0]);
                     return new ByteArrayResource(pdf);
                 });
-        var controller = new DocumentController(new DocumentServiceImpl(dao, storage), jwt, authCookieService);
-        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
+        var controller = new DocumentController(new DocumentServiceImpl(dao, storage));
+        mvc = SecuredMvc.of(controller, jwt, authCookieService);
     }
 
     @Test
@@ -97,21 +96,6 @@ public class PortfolioSecurityTest {
                 .cookie(token(7))).andReturn().getResponse().getStatus());
         assertEquals(0, portfolioReads.get());
         assertEquals(0, fileReads.get());
-    }
-
-    @Test
-    public void jwtExpiringBetweenValidationAndClaimExtractionStillReturns401() throws Exception {
-        JwtProvider expiringJwt = new JwtProvider(null) {
-            @Override public boolean validateToken(String token) { return true; }
-            @Override public Long getUserNum(String token) {
-                throw new io.jsonwebtoken.ExpiredJwtException(null, null, "Expired during claim extraction");
-            }
-        };
-        var expirationMvc = MockMvcBuilders.standaloneSetup(new DocumentController(null, expiringJwt, authCookieService))
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
-        assertEquals(401, expirationMvc.perform(get("/api/documents/portfolios/15/file")
-                .accept(MediaType.APPLICATION_PDF).cookie(new Cookie("provit_access", "fixture")))
-                .andReturn().getResponse().getStatus());
     }
 
     @Test

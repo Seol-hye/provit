@@ -1,0 +1,37 @@
+로그인 성공 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+로그인 대문자 이메일 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+로그인 틀린 비밀번호 -> 400 220 "이메일 또는 비밀번호가 일치하지 않습니다." | Content-Type: application/json;charset=UTF-8
+로그인 없는 회원 -> 400 220 "이메일 또는 비밀번호가 일치하지 않습니다." | Content-Type: application/json;charset=UTF-8
+로그인 탈퇴 -> 400 220 "이메일 또는 비밀번호가 일치하지 않습니다." | Content-Type: application/json;charset=UTF-8
+로그인 정지 -> 403 322 "관리자에 의해 정지된 계정입니다. (정지 해제일: 2099년 12월 31일)" | Content-Type: application/json;charset=UTF-8
+로그인 정지+틀린 비밀번호 -> 403 322 "관리자에 의해 정지된 계정입니다. (정지 해제일: 2099년 12월 31일)" | Content-Type: application/json;charset=UTF-8
+로그인 빈 비밀번호 -> 400 220 "이메일과 비밀번호를 모두 입력해 주세요." | Content-Type: application/json;charset=UTF-8
+로그인 이메일 형식 -> 400 220 "올바른 이메일 주소를 입력해 주세요." | Content-Type: application/json;charset=UTF-8
+내 정보 -> 200 200 {jobCode,occupationCode,userBirthDate,userEmail,userName,userNickname,userNum,userRegisterDate,userType} | Content-Type: application/json;charset=UTF-8
+재발급 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+재발급에 쓴 토큰 재사용 -> 401 318 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
+재발급 토큰으로 내 정보 -> 200 200 {jobCode,occupationCode,userBirthDate,userEmail,userName,userNickname,userNum,userRegisterDate,userType} | Content-Type: application/json;charset=UTF-8
+비밀번호 변경 -> 200 200 {jobCode,occupationCode,userBirthDate,userEmail,userName,userNickname,userNum,userRegisterDate,userType} | Content-Type: application/json;charset=UTF-8
+변경 전 토큰 -> 401 316 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
+새 비밀번호 로그인 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+로그아웃 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
+로그아웃 뒤 재발급 -> 401 318 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
+탈퇴 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
+탈퇴 뒤 내 정보 -> 401 316 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
+주소 /api/none -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 /none -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 / -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 /login -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 /logout -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 /uploads/portfolio_uploadfile/1.pdf -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 /uploads/post_uploadfile/1_100%25%20%EC%82%AC%EC%A7%84.png -> 404 222 null | Content-Type: application/json;charset=UTF-8
+주소 /uploads/post_uploadfile/1_a%3Bb.png -> 200  | Content-Type: image/png;charset=UTF-8
+CORS http://localhost:5173 -> 200 200 {} | Content-Type: application/json;charset=UTF-8 | Access-Control-Allow-Origin: http://localhost:5173 | Access-Control-Allow-Credentials: true
+CORS 사전 요청 PATCH http://localhost:5173 -> 200  | Access-Control-Allow-Origin: http://localhost:5173 | Access-Control-Allow-Methods: GET,POST,PUT,DELETE,PATCH,OPTIONS | Access-Control-Allow-Headers: content-type | Access-Control-Allow-Credentials: true | Access-Control-Max-Age: 3600
+CORS 사전 요청 TRACE http://localhost:5173 -> 403 Invalid CORS request
+CORS https://a.trycloudflare.com -> 200 200 {} | Content-Type: application/json;charset=UTF-8 | Access-Control-Allow-Origin: https://a.trycloudflare.com | Access-Control-Allow-Credentials: true
+CORS 사전 요청 PATCH https://a.trycloudflare.com -> 200  | Access-Control-Allow-Origin: https://a.trycloudflare.com | Access-Control-Allow-Methods: GET,POST,PUT,DELETE,PATCH,OPTIONS | Access-Control-Allow-Headers: content-type | Access-Control-Allow-Credentials: true | Access-Control-Max-Age: 3600
+CORS 사전 요청 TRACE https://a.trycloudflare.com -> 403 Invalid CORS request
+CORS https://example.com -> 403 Invalid CORS request
+CORS 사전 요청 PATCH https://example.com -> 403 Invalid CORS request
+CORS 사전 요청 TRACE https://example.com -> 403 Invalid CORS request

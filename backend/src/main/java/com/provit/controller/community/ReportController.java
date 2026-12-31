@@ -20,10 +20,6 @@ public class ReportController {
             @RequestBody ReportDTO reportDTO,
             @LoginUser Long userNum) {
         try {
-            if (userNum == null) {
-                return ApiResponse.error(ResponseCode.AUTH_UNAUTHORIZED);
-            }
-            
             reportDTO.setReporterNum(userNum);
             reportService.submitReport(reportDTO);
             return ApiResponse.success();

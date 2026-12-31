@@ -1,11 +1,8 @@
 package com.provit.controller.recruitment;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -15,15 +12,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.provit.common.ResponseCode;
-import com.provit.common.auth.AuthCookieService;
+import com.provit.common.annotation.LoginUser;
 import com.provit.dto.recruitment.RecruitmentDTO;
 import com.provit.dto.recruitment.RecruitmentSearchDTO;
 import com.provit.dto.recruitment.UserRecommendResponseDTO;
 import com.provit.dto.response.ApiResponse;
 import com.provit.dto.response.PageResponse;
 import com.provit.service.recruitment.RecruitmentService;
-import com.provit.util.jwt.JwtProvider;
 
 @RestController
 @RequestMapping("/api/recruitment")
@@ -32,17 +27,10 @@ public class RecruitmentPostController {
 	private static final Logger log = LoggerFactory.getLogger(RecruitmentPostController.class);
 
 	private final RecruitmentService recruitmentService;
-	private final JwtProvider jwtProvider;
-	private final AuthCookieService authCookieService;
 
 	@Autowired
-	public RecruitmentPostController(
-			RecruitmentService recruitmentService,
-			JwtProvider jwtProvider,
-			AuthCookieService authCookieService) {
+	public RecruitmentPostController(RecruitmentService recruitmentService) {
 		this.recruitmentService = recruitmentService;
-		this.jwtProvider = jwtProvider;
-		this.authCookieService = authCookieService;
 	}
 
 	/**
@@ -51,11 +39,10 @@ public class RecruitmentPostController {
 	 * /api/recruitment?page=1&size=10&keyword=네이버&location=서울
 	 */
 	@GetMapping
-	public ApiResponse<PageResponse<RecruitmentDTO>> getRecruitmentList(HttpServletRequest request,
+	public ApiResponse<PageResponse<RecruitmentDTO>> getRecruitmentList(@LoginUser Long authUserNum,
 			@ModelAttribute RecruitmentSearchDTO searchDTO) {
 
 		// 로그인한 사용자인 경우 userNum을 세팅하여 각 공고별 스크랩 여부(isScrapped)를 조회
-		Long authUserNum = getAuthenticatedUserNum(request);
 		if (authUserNum != null) {
 			searchDTO.setUserNum(authUserNum);
 		}
@@ -71,8 +58,7 @@ public class RecruitmentPostController {
 	 * 예: GET /api/recruitment/recommend/user
 	 */
 	@GetMapping("/recommend/user")
-	public ApiResponse<UserRecommendResponseDTO> getUserJobRecommendations(HttpServletRequest request) {
-		Long authUserNum = getAuthenticatedUserNum(request);
+	public ApiResponse<UserRecommendResponseDTO> getUserJobRecommendations(@LoginUser Long authUserNum) {
 		log.info(">> [/api/recruitment/recommend/user] 회원 직무 맞춤 추천 공고 요청: userNum={}", authUserNum);
 
 		UserRecommendResponseDTO result = recruitmentService.getUserJobRecommendations(authUserNum);
@@ -84,14 +70,7 @@ public class RecruitmentPostController {
 	 */
 	@PostMapping("/{recruitmentNum}/scrap")
 	public ResponseEntity<ApiResponse<com.provit.dto.recruitment.JobScrapResponseDTO>> toggleJobScrap(
-			HttpServletRequest request, @PathVariable("recruitmentNum") Long recruitmentNum) {
-
-		Long authUserNum = getAuthenticatedUserNum(request);
-		if (authUserNum == null) {
-			log.warn(">> [/api/recruitment/{}/scrap] 미인증 사용자의 스크랩 시도 차단", recruitmentNum);
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-					.body(new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null));
-		}
+			@LoginUser Long authUserNum, @PathVariable("recruitmentNum") Long recruitmentNum) {
 
 		log.info(">> [/api/recruitment/{}/scrap] 스크랩 토글 요청: userNum={}", recruitmentNum, authUserNum);
 
@@ -106,15 +85,9 @@ public class RecruitmentPostController {
 	 * /api/recruitment/sync?limit=100 (기본 1,000)
 	 */
 	@PostMapping("/sync")
-	public ResponseEntity<ApiResponse<String>> syncRecruitments(HttpServletRequest request,
+	public ResponseEntity<ApiResponse<String>> syncRecruitments(
 			@RequestParam(value = "limit", defaultValue = "1000") int limit) {
 		log.info(">> [/api/recruitment/sync] 채용 공고 수동 동기화 요청 수신 (목표 상한: {}건)", limit);
-
-		if (!isAdmin(request)) {
-			log.warn(">> [/api/recruitment/sync] 미인가 접근 차단 (관리자 권한 없음)");
-			return ResponseEntity.status(HttpStatus.FORBIDDEN)
-					.body(new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, "관리자(ADMIN) 권한이 필요한 요청입니다."));
-		}
 
 		int syncedCount = recruitmentService.syncSaraminRecruitments(limit);
 		return ResponseEntity.ok(ApiResponse.success("사람인 실시간 인기 공고 총 " + syncedCount + "건이 성공적으로 수집/동기화되었습니다."));
@@ -125,43 +98,10 @@ public class RecruitmentPostController {
 	 * /api/recruitment/expire
 	 */
 	@PostMapping("/expire")
-	public ResponseEntity<ApiResponse<String>> deactivateExpiredRecruitments(HttpServletRequest request) {
+	public ResponseEntity<ApiResponse<String>> deactivateExpiredRecruitments() {
 		log.info(">> [/api/recruitment/expire] 마감 공고 수동 비활성화 요청 수신");
-
-		if (!isAdmin(request)) {
-			log.warn(">> [/api/recruitment/expire] 미인가 접근 차단 (관리자 권한 없음)");
-			return ResponseEntity.status(HttpStatus.FORBIDDEN)
-					.body(new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, "관리자(ADMIN) 권한이 필요한 요청입니다."));
-		}
 
 		int count = recruitmentService.deactivateExpiredRecruitments();
 		return ResponseEntity.ok(ApiResponse.success("마감일이 지난 공고 총 " + count + "건이 비활성화 처리되었습니다."));
-	}
-
-	/**
-	 * 요청 헤더의 JWT 토큰을 추출하여 ADMIN(관리자) 권한 보유 여부를 검증합니다.
-	 */
-	private boolean isAdmin(HttpServletRequest request) {
-		String token = authCookieService.getAccessToken(request).orElse(null);
-		if (token == null) return false;
-		if (!jwtProvider.validateToken(token)) {
-			return false;
-		}
-
-		String role = jwtProvider.getUserRole(token);
-		return "ADMIN".equalsIgnoreCase(role);
-	}
-
-	/**
-	 * 요청 헤더의 JWT 토큰에서 로그인 회원 식별 번호(USER_NUM)를 추출합니다.
-	 */
-	private Long getAuthenticatedUserNum(HttpServletRequest request) {
-		String token = authCookieService.getAccessToken(request).orElse(null);
-		if (token == null) return null;
-		if (!jwtProvider.validateToken(token)) {
-			return null;
-		}
-
-		return jwtProvider.getUserNum(token);
 	}
 }

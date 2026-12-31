@@ -15,12 +15,10 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
-import com.provit.common.resolver.LoginUserArgumentResolver;
+import com.provit.security.SecuredMvc;
 import com.provit.controller.document.MainResumeController;
 import com.provit.dao.auth.UserDAO;
 import com.provit.dao.document.MainResumeDAO;
@@ -78,9 +76,7 @@ public class MainResumeControllerTest {
                 return result;
             }
         };
-        mvc = MockMvcBuilders.standaloneSetup(new MainResumeController(new MainResumeServiceImpl(dao)))
-                .setCustomArgumentResolvers(new LoginUserArgumentResolver(jwt, cookies))
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        mvc = SecuredMvc.of(new MainResumeController(new MainResumeServiceImpl(dao)), jwt, cookies);
     }
 
     @Test

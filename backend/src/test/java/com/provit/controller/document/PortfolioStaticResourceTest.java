@@ -16,7 +16,6 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import com.provit.common.GlobalExceptionHandler;
-import com.provit.common.resolver.LoginUserArgumentResolver;
 import com.provit.config.WebConfig;
 
 public class PortfolioStaticResourceTest {
@@ -36,7 +35,7 @@ public class PortfolioStaticResourceTest {
             context.setServletContext(new MockServletContext());
             context.register(MvcConfig.class, GlobalExceptionHandler.class);
             context.addBeanFactoryPostProcessor(factory -> factory.registerSingleton("webConfig",
-                    new WebConfig(new LoginUserArgumentResolver(null, null), publicRoot.toString().replace('\\', '/'))));
+                    new WebConfig(publicRoot.toString().replace('\\', '/'))));
             context.refresh();
             var mvc = MockMvcBuilders.webAppContextSetup(context).build();
             assertEquals(404, status(mvc, "/uploads/portfolio_uploadfile/15.pdf"));

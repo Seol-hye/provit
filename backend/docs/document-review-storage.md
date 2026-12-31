@@ -142,7 +142,7 @@ DB의 `cover-letter`는 응답을 조립할 때 `coverLetter` 키로 변환한�
 
 완료 후 같은 기록에 결과 자식을 다시 추가하지 않는다. 저장 시 부모 행을 잠그거나 상태를 검사해 이미 완료된 기록의 중복 저장을 막는다. 사용자의 새 첨삭 요청은 새 `REVIEW_NUM`으로 처리한다.
 
-구현 API는 다음과 같다. 모두 기존 `@LoginUser`와 공통 `ApiResponse`를 사용하며 JWT 사용자 번호를 서버에서 결정한다. 클라이언트가 `userNum`을 바꿔도 다른 사용자의 서류나 기록에 접근할 수 없다. 인증되지 않으면 401이며 개인 결과에는 `Cache-Control: no-store`를 적용한다.
+구현 API는 다음과 같다. 모두 기존 `@LoginUser`와 공통 `ApiResponse`를 사용하며 JWT 사용자 번호를 서버에서 결정한다. 클라이언트가 `userNum`을 바꿔도 다른 사용자의 서류나 기록에 접근할 수 없다. 로그인 여부는 `SecurityConfig`에서 검사한다. 인증되지 않으면 401이며 개인 결과에는 `Cache-Control: no-store`를 적용한다.
 
 | API | 동작 |
 | --- | --- |

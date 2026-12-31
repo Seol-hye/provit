@@ -15,6 +15,8 @@ import com.provit.dto.auth.SignupRequestDTO;
 import com.provit.dto.auth.UserDTO;
 import com.provit.dto.auth.UserResponseDTO;
 import com.provit.service.auth.impl.AuthServiceImpl;
+import com.provit.config.SecurityConfig;
+import com.provit.security.ProvitUserDetailsService;
 import com.provit.util.jwt.JwtProvider;
 
 public class UserJobCodesTest {
@@ -111,7 +113,8 @@ public class UserJobCodesTest {
                 @Override
                 public String createRefreshToken(UserDTO user) { return "local-test-refresh-token"; }
             };
-            service = new AuthServiceImpl(dao, new BCryptPasswordEncoder(4), jwt,
+            var encoder = new BCryptPasswordEncoder(4);
+            service = new AuthServiceImpl(dao, encoder, jwt,
                     new MailService() {
                         @Override
                         public boolean sendVerificationCode(String email, String code) {
@@ -135,7 +138,7 @@ public class UserJobCodesTest {
                                 String email, String targetType) {
                             return java.util.concurrent.CompletableFuture.completedFuture(true);
                         }
-                    });
+                    }, new SecurityConfig().authenticationManager(new ProvitUserDetailsService(dao), encoder));
         }
 
         SignupRequestDTO request() {

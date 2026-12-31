@@ -54,7 +54,7 @@ public class FortuneControllerTest {
                 }
         );
 
-        fortuneController = new FortuneController(fortuneService, null, null);
+        fortuneController = new FortuneController(fortuneService);
     }
 
     @Test
@@ -63,7 +63,7 @@ public class FortuneControllerTest {
         Long userNum = 1L;
 
         // When
-        ApiResponse<TodayFortuneDTO> response = fortuneController.getTodayFortune(userNum, null);
+        ApiResponse<TodayFortuneDTO> response = fortuneController.getTodayFortune(userNum);
 
         // Then
         assertNotNull(response);
@@ -80,7 +80,7 @@ public class FortuneControllerTest {
         Long userNum = null;
 
         // When
-        ApiResponse<TodayFortuneDTO> response = fortuneController.getTodayFortune(userNum, null);
+        ApiResponse<TodayFortuneDTO> response = fortuneController.getTodayFortune(userNum);
 
         // Then
         assertNotNull(response);

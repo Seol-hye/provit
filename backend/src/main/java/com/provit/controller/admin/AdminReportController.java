@@ -1,7 +1,6 @@
 package com.provit.controller.admin;
 
 import com.provit.common.ResponseCode;
-import com.provit.common.annotation.LoginUser;
 import com.provit.dto.admin.AdminReportDTO;
 import com.provit.dto.admin.AdminReportRequestDTO;
 import com.provit.dto.common.PageResponseDTO;
@@ -21,14 +20,9 @@ public class AdminReportController {
     public ApiResponse<?> getReportList(
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
-            @RequestParam(value = "status", required = false) String status,
-            @LoginUser Long userNum) {
+            @RequestParam(value = "status", required = false) String status) {
         
         try {
-            if (userNum == null || !adminReportService.isAdmin(userNum)) {
-                return ApiResponse.error(ResponseCode.AUTH_UNAUTHORIZED, "관리자 권한이 없습니다.");
-            }
-
             PageResponseDTO<AdminReportDTO> response = adminReportService.getReportList(page, size, status);
             return ApiResponse.success(response);
         } catch (Exception e) {
@@ -41,13 +35,8 @@ public class AdminReportController {
     @PutMapping("/{reportNum}")
     public ApiResponse<?> updateReportStatus(
             @PathVariable("reportNum") Long reportNum,
-            @RequestBody AdminReportRequestDTO requestDTO,
-            @LoginUser Long userNum) {
+            @RequestBody AdminReportRequestDTO requestDTO) {
         
-        if (userNum == null || !adminReportService.isAdmin(userNum)) {
-            return ApiResponse.error(ResponseCode.AUTH_UNAUTHORIZED, "관리자 권한이 없습니다.");
-        }
-
         try {
             adminReportService.updateReportStatus(reportNum, requestDTO);
             return ApiResponse.success();
