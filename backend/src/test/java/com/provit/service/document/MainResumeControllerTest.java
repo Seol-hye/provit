@@ -53,7 +53,7 @@ public class MainResumeControllerTest {
                 assertEquals(7L, userNum);
                 if (resumeDeletedDuringSet) {
                     throw new DataIntegrityViolationException("이력서 삭제 경합",
-                            new SQLException("parent key missing", "23000", 2291));
+                            new SQLException("parent key missing", "23503"));
                 }
                 if (resumeNum != 11 && resumeNum != 12) return 0;
                 writes++;

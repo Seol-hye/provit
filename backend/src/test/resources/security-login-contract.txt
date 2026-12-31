@@ -1,5 +1,5 @@
-로그인 성공 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
-로그인 대문자 이메일 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+로그인 성공 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+로그인 대문자 이메일 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
 로그인 틀린 비밀번호 -> 400 220 "이메일 또는 비밀번호가 일치하지 않습니다." | Content-Type: application/json;charset=UTF-8
 로그인 없는 회원 -> 400 220 "이메일 또는 비밀번호가 일치하지 않습니다." | Content-Type: application/json;charset=UTF-8
 로그인 탈퇴 -> 400 220 "이메일 또는 비밀번호가 일치하지 않습니다." | Content-Type: application/json;charset=UTF-8
@@ -8,12 +8,12 @@
 로그인 빈 비밀번호 -> 400 220 "이메일과 비밀번호를 모두 입력해 주세요." | Content-Type: application/json;charset=UTF-8
 로그인 이메일 형식 -> 400 220 "올바른 이메일 주소를 입력해 주세요." | Content-Type: application/json;charset=UTF-8
 내 정보 -> 200 200 {jobCode,occupationCode,userBirthDate,userEmail,userName,userNickname,userNum,userRegisterDate,userType} | Content-Type: application/json;charset=UTF-8
-재발급 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+재발급 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
 재발급에 쓴 토큰 재사용 -> 401 318 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
 재발급 토큰으로 내 정보 -> 200 200 {jobCode,occupationCode,userBirthDate,userEmail,userName,userNickname,userNum,userRegisterDate,userType} | Content-Type: application/json;charset=UTF-8
 비밀번호 변경 -> 200 200 {jobCode,occupationCode,userBirthDate,userEmail,userName,userNickname,userNum,userRegisterDate,userType} | Content-Type: application/json;charset=UTF-8
 변경 전 토큰 -> 401 316 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
-새 비밀번호 로그인 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=86400; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
+새 비밀번호 로그인 -> 200 300 {user} | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=JWT; Path=/; Max-Age=1800; Expires=T; HttpOnly; SameSite=Lax
 로그아웃 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
 로그아웃 뒤 재발급 -> 401 318 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax
 탈퇴 -> 200 201 null | Content-Type: application/json;charset=UTF-8 | Set-Cookie: provit_access=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax | Set-Cookie: provit_refresh=; Path=/; Max-Age=0; Expires=T; HttpOnly; SameSite=Lax

@@ -33,8 +33,8 @@ public class JwtProvider {
     @Value("${jwt.secret:}")
     private String secretKeyPlain;
 
-    @Value("${jwt.expiration:86400000}")
-    private long expirationTime; // 밀리초 (기본 24시간)
+    @Value("${jwt.expiration:1800000}")
+    private long expirationTime; // 밀리초 (기본 30분)
 
     @Value("${jwt.refresh-expiration:1800000}")
     private long refreshExpirationTime;

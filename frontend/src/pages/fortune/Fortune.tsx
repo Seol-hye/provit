@@ -7,18 +7,14 @@ import { useModal } from '../../context/ModalContext';
 import { Bookmark, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import './Fortune.css';
 import type { MouseEvent } from 'react';
-import type { Recruitment, TodayFortune } from '../../types/api';
-
-/** 스크랩 여부를 화면에서 0·1로 바꿔 보관하므로 숫자도 허용한다. */
-type FortuneRecruitment = Omit<Recruitment, 'isScrapped'> & { isScrapped?: boolean | number };
-type FortuneState = Omit<TodayFortune, 'recommendRecruitments'> & { recommendRecruitments: FortuneRecruitment[] };
+import type { TodayFortune } from '../../types/api';
 
 function Fortune() {
     const navigate = useNavigate();
     const { user } = useAuth();
     const { showConfirm, showToast, showAlert } = useModal();
 
-    const [fortune, setFortune] = useState<FortuneState | null>(null);
+    const [fortune, setFortune] = useState<TodayFortune | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [pendingScraps, setPendingScraps] = useState(new Set<number>());
@@ -73,7 +69,7 @@ function Fortune() {
                 ...prev,
                 recommendRecruitments: prev.recommendRecruitments.map(item =>
                     item.recruitmentNum === recruitmentNum
-                        ? { ...item, isScrapped: item.isScrapped === 1 ? 0 : 1 }
+                        ? { ...item, isScrapped: !item.isScrapped }
                         : item
                 )
             };
@@ -84,8 +80,8 @@ function Fortune() {
         try {
             const res = await toggleJobScrap(recruitmentNum);
             if (res && res.data) {
-                const finalStatus = (res.data.isScrapped !== undefined ? res.data.isScrapped : res.data.scrapped) as boolean | number | undefined;
-                showToast(finalStatus === 1 ? '공고를 스크랩했습니다.' : '스크랩을 취소했습니다.', 'info');
+                const finalStatus = res.data.isScrapped;
+                showToast(finalStatus ? '공고를 스크랩했습니다.' : '스크랩을 취소했습니다.', 'info');
                 setFortune(prev => {
                     if (!prev || !prev.recommendRecruitments) return prev;
                     return {
@@ -107,7 +103,7 @@ function Fortune() {
                     ...prev,
                     recommendRecruitments: prev.recommendRecruitments.map(item =>
                         item.recruitmentNum === recruitmentNum
-                            ? { ...item, isScrapped: item.isScrapped === 1 ? 0 : 1 }
+                            ? { ...item, isScrapped: !item.isScrapped }
                             : item
                     )
                 };
@@ -356,16 +352,16 @@ function Fortune() {
                                         </span>
                                         <button
                                             type="button"
-                                            className={`job-scrap-btn ${job.isScrapped === 1 ? 'active' : ''}`}
-                                            title={job.isScrapped === 1 ? '관심 공고 스크랩 취소' : '관심 공고 스크랩 등록'}
+                                            className={`job-scrap-btn ${job.isScrapped ? 'active' : ''}`}
+                                            title={job.isScrapped ? '관심 공고 스크랩 취소' : '관심 공고 스크랩 등록'}
                                             disabled={pendingScraps.has(job.recruitmentNum)}
                                             onClick={(e) => handleScrapToggle(e, job.recruitmentNum)}
                                             aria-label="관심 공고 스크랩"
                                         >
                                             <Bookmark
                                                 size={17}
-                                                fill={job.isScrapped === 1 ? "currentColor" : "none"}
-                                                strokeWidth={job.isScrapped === 1 ? 2.5 : 2}
+                                                fill={job.isScrapped ? "currentColor" : "none"}
+                                                strokeWidth={job.isScrapped ? 2.5 : 2}
                                             />
                                         </button>
                                     </div>

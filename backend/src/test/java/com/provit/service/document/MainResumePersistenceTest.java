@@ -159,6 +159,39 @@ public class MainResumePersistenceTest {
         assertEquals(Long.valueOf(11), service.getMainResumeJobInfo(7).getResumeNum());
     }
 
+    /** 지정하는 도중 다른 요청이 이력서를 삭제하면 PostgreSQL의 외래키 오류가 "이력서 없음"으로 바뀌어야 한다. */
+    @Test
+    public void resumeDeletedByAnotherTransactionIsReportedAsMissing() throws Exception {
+        service.setMainResume(7, 3_000_000_000L);
+        connection.setAutoCommit(false);
+        try {
+            execute("DELETE FROM T_RESUME WHERE RESUME_NUM=11");
+            var designation = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.setMainResume(7, 11));
+            waitUntilBlocked();
+            connection.commit();
+            var failure = assertThrows(java.util.concurrent.ExecutionException.class,
+                    () -> designation.get(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(NoSuchElementException.class, failure.getCause().getClass());
+        } finally {
+            connection.rollback();
+            connection.setAutoCommit(true);
+        }
+        assertEquals(Long.valueOf(3_000_000_000L), storedMainResumeNum());
+    }
+
+    /** 지정 요청이 삭제 중인 이력서의 잠금을 기다릴 때까지 확인한다. */
+    private void waitUntilBlocked() throws Exception {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            try (var statement = connection.createStatement();
+                    var rows = statement.executeQuery("SELECT COUNT(*) FROM pg_locks WHERE NOT granted")) {
+                rows.next();
+                if (rows.getInt(1) > 0) return;
+            }
+            Thread.sleep(50);
+        }
+        fail("대표 이력서 지정 요청이 잠금을 기다리지 않았습니다.");
+    }
+
     private MainResumeService transactional(MainResumeDAO target) {
         var factory = new ProxyFactory(new MainResumeServiceImpl(target));
         factory.addAdvice(new TransactionInterceptor(transactions, new AnnotationTransactionAttributeSource()));
