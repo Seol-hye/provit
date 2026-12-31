@@ -23,9 +23,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.provit.service.recruitment.RecruitmentService;
 
-/** Oracle 없이 local 프로필로 로그인과 회원 API가 동작하는지 검증한다. */
+/** 설치된 DB 없이 local 프로필로 로그인과 회원 API가 동작하는지 검증한다. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "spring.datasource.url=jdbc:h2:mem:local-test;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1")
+        properties = { "local.postgres.data-dir=", "local.postgres.port=0" })
 @ActiveProfiles("local")
 class LocalProfileTest {
 

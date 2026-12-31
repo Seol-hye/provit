@@ -128,11 +128,11 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
 	private boolean isDuplicateKeyViolation(DataAccessException exception) {
 		if (exception instanceof DuplicateKeyException)
 			return true;
-		// SQL-state fallback may wrap ORA-00001 in a generic integrity exception.
+		// 중복 키(23505)가 일반 무결성 예외로 감싸져 올 수도 있다.
 		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
 			if (cause instanceof java.sql.SQLException sqlException) {
 				for (var sql = sqlException; sql != null; sql = sql.getNextException()) {
-					if (sql.getErrorCode() == 1)
+					if ("23505".equals(sql.getSQLState()))
 						return true;
 				}
 			}

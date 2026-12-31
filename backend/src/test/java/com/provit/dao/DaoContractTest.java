@@ -77,7 +77,7 @@ import com.provit.service.recruitment.RecruitmentService;
  * 모든 DAO 메서드를 같은 순서로 호출한 결과를 dao-contract.txt와 비교한다.
  * 기준 파일은 MyBatis 구현으로 생성했으며, -Dprovit.contract.write=true 로 다시 만들 수 있다.
  */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:dao-contract;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = { "local.postgres.data-dir=", "local.postgres.port=0" })
 @ActiveProfiles("local")
 class DaoContractTest {
 
@@ -671,7 +671,7 @@ class DaoContractTest {
             record("insertDocument", () -> reviews.insertDocument(document) + ":" + document.getReviewDocumentNum());
             stored.add(document);
         }
-        record("stored snapshot", () -> jdbc.queryForList("SELECT LENGTH(SOURCE_SNAPSHOT_JSON) S, LENGTH(PDF_SNAPSHOT) P"
+        record("stored snapshot", () -> jdbc.queryForList("SELECT LENGTH(SOURCE_SNAPSHOT_JSON) \"S\", LENGTH(PDF_SNAPSHOT) \"P\""
                 + " FROM T_REVIEW_DOCUMENT ORDER BY REVIEW_DOCUMENT_NUM").toString());
         record("bad snapshot", () -> {
             var document = new Document();

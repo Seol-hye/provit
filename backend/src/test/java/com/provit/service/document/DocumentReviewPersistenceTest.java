@@ -14,14 +14,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Properties;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.http.Cookie;
 
@@ -31,10 +27,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.support.EncodedResource;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -47,7 +40,7 @@ import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
 import com.provit.common.resolver.LoginUserArgumentResolver;
 import com.provit.controller.document.DocumentReviewController;
-import com.provit.dao.IsolatedJpa;
+import com.provit.dao.TestDatabase;
 import com.provit.dao.document.DocumentReviewDAO;
 import com.provit.dao.document.impl.DocumentReviewDAOImpl;
 import com.provit.dto.document.CoverLetterDTO;
@@ -60,16 +53,13 @@ import com.provit.dto.document.ResumeDetailDTO;
 import com.provit.service.document.impl.DocumentReviewServiceImpl;
 import com.provit.util.jwt.JwtProvider;
 
-public class OracleDocumentReviewPersistenceTest {
-	private final String prefix = "DRT" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-	private final Map<String, String> names = new LinkedHashMap<>();
-	private final List<String[]> objects = new ArrayList<>();
+public class DocumentReviewPersistenceTest {
 	private Connection connection;
 	private TransactionTemplate transaction;
 	private DocumentReviewDAO dao;
 	private DocumentReviewService service;
 	private DocumentService documents;
-	private IsolatedJpa jpa;
+	private TestDatabase database;
 	private PlatformTransactionManager transactionManager;
 	private ResumeDetailDTO resume;
 	private byte[] pdf = "%PDF-1.7\nportfolio snapshot".getBytes(StandardCharsets.US_ASCII);
@@ -77,40 +67,16 @@ public class OracleDocumentReviewPersistenceTest {
 
 	@Before
 	public void setUp() throws Exception {
-		Assume.assumeTrue("Opt in with -Dprovit.oracle.documentReviewTests=true",
-				Boolean.getBoolean("provit.oracle.documentReviewTests"));
-		var properties = new Properties();
-		try (var reader = Files.newBufferedReader(Path.of("src/main/resources/database.properties"),
-				StandardCharsets.UTF_8)) {
-			properties.load(reader);
-		}
-		var dataSource = new DriverManagerDataSource();
-		dataSource.setUrl(properties.getProperty("db.url"));
-		dataSource.setUsername(properties.getProperty("db.username"));
-		dataSource.setPassword(properties.getProperty("db.password"));
-		var settings = new Properties();
-		settings.setProperty("oracle.net.CONNECT_TIMEOUT", "5000");
-		settings.setProperty("oracle.jdbc.ReadTimeout", "10000");
-		dataSource.setConnectionProperties(settings);
-		connection = dataSource.getConnection();
-		String ddl = "CREATE TABLE T_USER (USER_NUM NUMBER(9) PRIMARY KEY);\n"
-				+ resource("/sql_query/document_review_schema.sql");
-		var matcher = Pattern.compile("\\b(?:SEQ_T_|T_|FK_|CK_|UQ_|IDX_|PK_)[A-Z_]+\\b").matcher(ddl);
-		while (matcher.find())
-			names.computeIfAbsent(matcher.group(), key -> prefix + "_" + names.size());
-		ddl = isolatedSql(ddl);
-		matcher = Pattern.compile("CREATE (TABLE|SEQUENCE) (\\w+)").matcher(ddl);
-		while (matcher.find())
-			objects.add(new String[] { matcher.group(1), matcher.group(2) });
-		ScriptUtils.executeSqlScript(connection, new EncodedResource(
-				new ByteArrayResource(ddl.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		database = new TestDatabase();
+		connection = database.connection();
 		try (var statement = connection.createStatement()) {
-			statement.executeUpdate("INSERT INTO " + names.get("T_USER") + " (USER_NUM) VALUES (7)");
-			statement.executeUpdate("INSERT INTO " + names.get("T_USER") + " (USER_NUM) VALUES (8)");
+			for (int userNum : new int[] { 7, 8 }) {
+				statement.executeUpdate("INSERT INTO T_USER (USER_NUM, USER_NAME, USER_NICKNAME, USER_EMAIL, USER_PW) VALUES ("
+						+ userNum + ", 'u', 'u" + userNum + "', 'u" + userNum + "@example.invalid', 'x')");
+			}
 		}
-		jpa = new IsolatedJpa(dataSource, "org.hibernate.dialect.OracleDialect", names);
-		dao = jpa.dao(DocumentReviewDAO.class, DocumentReviewDAOImpl::new);
-		transactionManager = jpa.transactionManager();
+		dao = database.dao(DocumentReviewDAO.class, DocumentReviewDAOImpl::new);
+		transactionManager = database.transactionManager();
 		transaction = new TransactionTemplate(transactionManager);
 		resume = new ResumeDetailDTO();
 		var resumeInfo = new ResumeDTO();
@@ -161,32 +127,9 @@ public class OracleDocumentReviewPersistenceTest {
 	}
 
 	@After
-	public void dropOnlyIsolatedObjects() throws Exception {
-		if (jpa != null)
-			jpa.close();
-		if (connection == null)
-			return;
-		try (var testConnection = connection) {
-			var reverse = new ArrayList<>(objects);
-			Collections.reverse(reverse);
-			for (String[] object : reverse) {
-				assertTrue(object[1].startsWith(prefix + "_"));
-				try (var query = testConnection.prepareStatement(
-						"SELECT COUNT(*) FROM USER_OBJECTS WHERE OBJECT_NAME = ? AND OBJECT_TYPE = ?")) {
-					query.setString(1, object[1]);
-					query.setString(2, object[0]);
-					try (var rows = query.executeQuery()) {
-						rows.next();
-						if (rows.getInt(1) == 0)
-							continue;
-					}
-				}
-				try (var statement = testConnection.createStatement()) {
-					statement.execute(
-							"DROP " + object[0] + " " + object[1] + ("TABLE".equals(object[0]) ? " PURGE" : ""));
-				}
-			}
-		}
+	public void closeDatabase() throws Exception {
+		if (database != null)
+			database.close();
 	}
 
 	@Test
@@ -220,8 +163,7 @@ public class OracleDocumentReviewPersistenceTest {
 		assertFalse(json.contains("careerPreparationJson"));
 		assertFalse(json.contains("D:/private"));
 		assertFalse(json.contains("private.pdf"));
-		try (var query = connection.prepareStatement("SELECT SOURCE_SNAPSHOT_JSON, PDF_SNAPSHOT FROM "
-				+ names.get("T_REVIEW_DOCUMENT") + " WHERE DOCUMENT_TYPE = ?")) {
+		try (var query = connection.prepareStatement("SELECT SOURCE_SNAPSHOT_JSON, PDF_SNAPSHOT FROM T_REVIEW_DOCUMENT WHERE DOCUMENT_TYPE = ?")) {
 			query.setString(1, "portfolio");
 			try (var rows = query.executeQuery()) {
 				assertTrue(rows.next());
@@ -286,7 +228,7 @@ public class OracleDocumentReviewPersistenceTest {
 	public void preparationIsStoredAsJsonAndLegacyRecordsRemainReadable() throws Exception {
 		var saved = service.createReview(7, request(false));
 		try (var query = connection.prepareStatement(
-				"SELECT CAREER_PREPARATION_JSON FROM " + names.get("T_DOCUMENT_REVIEW") + " WHERE REVIEW_NUM = ?")) {
+				"SELECT CAREER_PREPARATION_JSON FROM T_DOCUMENT_REVIEW WHERE REVIEW_NUM = ?")) {
 			query.setLong(1, saved.getReviewNum());
 			try (var rows = query.executeQuery()) {
 				assertTrue(rows.next());
@@ -297,7 +239,7 @@ public class OracleDocumentReviewPersistenceTest {
 		}
 		resume.getResume().setJobName("프론트엔드");
 		assertEquals("백엔드/서버개발", service.getReview(7, saved.getReviewNum()).getCareerPreparation().getJobName());
-		try (var query = connection.prepareStatement("UPDATE " + names.get("T_DOCUMENT_REVIEW")
+		try (var query = connection.prepareStatement("UPDATE " + "T_DOCUMENT_REVIEW"
 				+ " SET CAREER_PREPARATION_JSON = NULL, RESPONSE_VERSION = 1 WHERE REVIEW_NUM = ?")) {
 			query.setLong(1, saved.getReviewNum());
 			query.executeUpdate();
@@ -355,7 +297,7 @@ public class OracleDocumentReviewPersistenceTest {
 	}
 
 	@Test
-	public void concurrentAuthenticatedRequestsReuseOneOracleRecordAndGenerateOnce() throws Exception {
+	public void concurrentAuthenticatedRequestsReuseOneRecordAndGenerateOnce() throws Exception {
 		assertConcurrentAuthenticatedRequests(dao);
 	}
 
@@ -600,8 +542,7 @@ public class OracleDocumentReviewPersistenceTest {
 				reread.getCareerPreparation().getRecommendations().get(0).getSources());
 		assertCounts(1, 2, 2, 0, 0, 0);
 		try (var query = connection
-				.prepareStatement("SELECT STRENGTH_REASON, STRENGTH_SUGGESTION, STRENGTH_SOURCES_JSON FROM "
-						+ names.get("T_REVIEW_STRENGTH") + " WHERE REVIEW_NUM = ? AND REVIEW_DOCUMENT_NUM IS NULL")) {
+				.prepareStatement("SELECT STRENGTH_REASON, STRENGTH_SUGGESTION, STRENGTH_SOURCES_JSON FROM T_REVIEW_STRENGTH WHERE REVIEW_NUM = ? AND REVIEW_DOCUMENT_NUM IS NULL")) {
 			query.setLong(1, saved.getReviewNum());
 			try (var rows = query.executeQuery()) {
 				assertTrue(rows.next());
@@ -610,7 +551,7 @@ public class OracleDocumentReviewPersistenceTest {
 				assertEquals("원본 지원 동기", mapper.readTree(rows.getString(3)).get(0).path("text").asText());
 			}
 		}
-		try (var query = connection.prepareStatement("UPDATE " + names.get("T_REVIEW_STRENGTH")
+		try (var query = connection.prepareStatement("UPDATE " + "T_REVIEW_STRENGTH"
 				+ " SET STRENGTH_REASON = NULL, STRENGTH_SUGGESTION = NULL, STRENGTH_SOURCES_JSON = NULL WHERE REVIEW_NUM = ?")) {
 			query.setLong(1, saved.getReviewNum());
 			query.executeUpdate();
@@ -669,7 +610,7 @@ public class OracleDocumentReviewPersistenceTest {
 			assertFalse(strength.getSuggestion().isBlank());
 		}
 		assertEquals(saved, service.getReview(7, saved.getReviewNum()));
-		System.out.println("Live OpenAI + Oracle: completed, saved, reread; one synthetic request.");
+		System.out.println("Live OpenAI + PostgreSQL: completed, saved, reread; one synthetic request.");
 	}
 
 	private void assertCounts(int... expected) {
@@ -677,7 +618,7 @@ public class OracleDocumentReviewPersistenceTest {
 				"T_REVIEW_CONSISTENCY", "T_REVIEW_SOURCE");
 		for (int i = 0; i < tables.size(); i++) {
 			try (var statement = connection.createStatement();
-					var rows = statement.executeQuery("SELECT COUNT(*) FROM " + names.get(tables.get(i)))) {
+					var rows = statement.executeQuery("SELECT COUNT(*) FROM " + tables.get(i))) {
 				rows.next();
 				assertEquals(tables.get(i), expected[i], rows.getInt(1));
 			} catch (Exception exception) {
@@ -694,20 +635,5 @@ public class OracleDocumentReviewPersistenceTest {
 		request.setPortfolioNum(portfolio ? 13 : null);
 		request.setReviewMode("comprehensive");
 		return request;
-	}
-
-	private String isolatedSql(String sql) {
-		var sorted = new ArrayList<>(names.keySet());
-		sorted.sort((left, right) -> Integer.compare(right.length(), left.length()));
-		for (String name : sorted)
-			sql = sql.replaceAll("\\b" + name + "\\b", names.get(name));
-		return sql;
-	}
-
-	private String resource(String path) throws Exception {
-		try (var stream = getClass().getResourceAsStream(path)) {
-			assertNotNull(path, stream);
-			return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-		}
 	}
 }

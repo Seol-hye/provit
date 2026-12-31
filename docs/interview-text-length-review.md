@@ -1,5 +1,7 @@
 # 모의면접 문자열 길이 수정 결과
 
+> Oracle과 MyBatis를 사용하던 팀 프로젝트 당시의 기록이다. 현재는 PostgreSQL을 사용하며, 여기에 나오는 SQL 파일과 Oracle 테스트는 `schema.sql`과 `TextLengthTest`로 대체했다.
+
 사용자의 범위 제한에 따라 모의면접만 수정했다. 작업 중 추가했던 회원·서류·커뮤니티·댓글·스터디 코드와 해당 스키마 변경은 모두 원복했다. 아래 내용은 `T_INTERVIEW_HISTORY`, `T_INTERVIEW_RESULT` 및 모의면접 코드에만 적용된다.
 
 ## 원인과 확인된 상태

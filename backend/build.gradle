@@ -25,10 +25,12 @@ dependencies {
     // JPA(Hibernate) + JDBC + HikariCP
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
-    // Oracle 19c JDBC Driver
-    runtimeOnly 'com.oracle.database.jdbc:ojdbc8:19.3.0.0'
-    // 내장 DB: local 프로필에서만 사용 (Oracle 설치 없이 실행)
-    runtimeOnly 'com.h2database:h2'
+    // PostgreSQL JDBC Driver
+    runtimeOnly 'org.postgresql:postgresql'
+    // 내장 PostgreSQL: local 프로필(bootRun)과 테스트에서만 사용하고 backend.jar에는 넣지 않음
+    compileOnly 'io.zonky.test:embedded-postgres:2.2.3'
+    testAndDevelopmentOnly platform('io.zonky.test.postgres:embedded-postgres-binaries-bom:18.7.0')
+    testAndDevelopmentOnly 'io.zonky.test:embedded-postgres:2.2.3'
 
     // 비밀번호 암호화 (BCrypt)
     implementation 'org.springframework.security:spring-security-crypto'
@@ -66,6 +68,6 @@ tasks.named('jar') {
 tasks.named('test') {
     useJUnitPlatform()
     maxParallelForks = Math.max(1, Math.min(3, Runtime.runtime.availableProcessors().intdiv(2)))
-    // Oracle/OpenAI 선택 테스트용 -Dprovit.* 옵션을 테스트 JVM으로 전달
+    // OpenAI 선택 테스트용 -Dprovit.* 옵션을 테스트 JVM으로 전달
     systemProperties System.properties.findAll { it.key.toString().startsWith('provit.') }
 }

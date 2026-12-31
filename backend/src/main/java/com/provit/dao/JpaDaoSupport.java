@@ -1,6 +1,5 @@
 package com.provit.dao;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import org.hibernate.engine.spi.SessionFactoryImplementor;
@@ -27,7 +26,7 @@ public abstract class JpaDaoSupport {
     protected <T> TypedQuery<T> query(Class<T> type, String jpql, Object... params) {
         TypedQuery<T> query = em.createQuery(jpql, type);
         for (int i = 0; i < params.length; i += 2) {
-            query.setParameter((String) params[i], params[i + 1]);
+            query.setParameter((String) params[i], emptyToNull(params[i + 1]));
         }
         return query;
     }
@@ -50,7 +49,7 @@ public abstract class JpaDaoSupport {
     protected int execute(String jpql, Object... params) {
         var query = em.createQuery(jpql);
         for (int i = 0; i < params.length; i += 2) {
-            query.setParameter((String) params[i], params[i + 1]);
+            query.setParameter((String) params[i], emptyToNull(params[i + 1]));
         }
         int rows = query.executeUpdate();
         em.clear();
@@ -62,12 +61,13 @@ public abstract class JpaDaoSupport {
      * 기본 예외 변환은 중복 키와 다른 위반을 구분하지 않으므로 중복 키만 DuplicateKeyException으로 알린다.
      */
     protected int insert(Object entity) {
+        clearEmptyStrings(entity);
         try {
             em.persist(entity);
             em.flush();
             return 1;
         } catch (ConstraintViolationException exception) {
-            if (isDuplicateKey(exception.getSQLException())) {
+            if ("23505".equals(exception.getSQLState())) {
                 throw new DuplicateKeyException("이미 저장된 데이터입니다.", exception);
             }
             throw exception;
@@ -76,9 +76,23 @@ public abstract class JpaDaoSupport {
         }
     }
 
-    /** SQLState 23505: H2·PostgreSQL, 오류 코드 1: Oracle(ORA-00001) */
-    private static boolean isDuplicateKey(SQLException exception) {
-        return "23505".equals(exception.getSQLState()) || exception.getErrorCode() == 1;
+    /** 빈 문자열을 NULL로 다루던 Oracle과 같은 결과가 나오도록 저장·검색 값의 빈 문자열을 NULL로 바꾼다. */
+    private static Object emptyToNull(Object value) {
+        return "".equals(value) ? null : value;
+    }
+
+    private void clearEmptyStrings(Object entity) {
+        var persister = sessionFactory().getMappingMetamodel().getEntityDescriptor(entity.getClass());
+        Object[] values = persister.getPropertyValues(entity);
+        for (int i = 0; i < values.length; i++) {
+            if ("".equals(values[i])) {
+                persister.setPropertyValue(entity, i, null);
+            }
+        }
+    }
+
+    private SessionFactoryImplementor sessionFactory() {
+        return em.getEntityManagerFactory().unwrap(SessionFactoryImplementor.class);
     }
 
     /** 조회 없이 외래 키만 연결한다. */
@@ -88,7 +102,7 @@ public abstract class JpaDaoSupport {
 
     /** 저장하기 전에 번호가 먼저 필요할 때 사용한다. SQL은 연결된 DB에 맞게 Hibernate가 만든다. */
     protected int nextValue(String sequence) {
-        String sql = em.getEntityManagerFactory().unwrap(SessionFactoryImplementor.class).getJdbcServices()
+        String sql = sessionFactory().getJdbcServices()
                 .getDialect().getSequenceSupport().getSequenceNextValString(sequence);
         return ((Number) em.createNativeQuery(sql).getSingleResult()).intValue();
     }

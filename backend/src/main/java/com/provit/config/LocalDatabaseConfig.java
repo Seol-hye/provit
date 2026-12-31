@@ -1,7 +1,7 @@
 package com.provit.config;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 
 import javax.sql.DataSource;
 
@@ -11,30 +11,44 @@ import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitializat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.zaxxer.hikari.HikariDataSource;
+
 /**
- * local 프로필 전용: 기존 Oracle 스크립트로 내장 DB(H2)를 처음 한 번 구성한다.
+ * local 프로필 전용: 내장 PostgreSQL을 실행하고, 비어 있으면 테이블과 기본 데이터를 만든다.
  */
 @Configuration
 @Profile("local")
 public class LocalDatabaseConfig {
 
     @Bean
-    static DataSourceInitializer localDatabaseInitializer(DataSource dataSource) throws IOException {
+    LocalPostgres localPostgres(@Value("${local.postgres.data-dir}") String dataDirectory,
+            @Value("${local.postgres.port}") int port) throws IOException {
+        return new LocalPostgres(dataDirectory.isBlank() ? null : Path.of(dataDirectory), port);
+    }
+
+    @Bean
+    HikariDataSource dataSource(LocalPostgres postgres) {
+        var dataSource = new HikariDataSource();
+        dataSource.setJdbcUrl(postgres.url("postgres"));
+        dataSource.setUsername("postgres");
+        return dataSource;
+    }
+
+    @Bean
+    static DataSourceInitializer localDatabaseInitializer(DataSource dataSource) {
         var initializer = new DataSourceInitializer();
         initializer.setDataSource(dataSource);
-        Integer tables = new JdbcTemplate(dataSource).queryForObject(
-                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'T_REPORT'", Integer.class);
-        initializer.setEnabled(tables == null || tables == 0);
+        initializer.setEnabled(Boolean.TRUE.equals(
+                new JdbcTemplate(dataSource).queryForObject("SELECT TO_REGCLASS('t_occupation') IS NULL", Boolean.class)));
 
         var populator = new ResourceDatabasePopulator(
-                new ByteArrayResource(h2Schema().getBytes(StandardCharsets.UTF_8)),
+                new ClassPathResource("sql_query/schema.sql"),
                 new ClassPathResource("sql_query/seed_saramin_jobs.sql"));
         populator.setSqlScriptEncoding("UTF-8");
         initializer.setDatabasePopulator(populator);
@@ -53,34 +67,5 @@ public class LocalDatabaseConfig {
                         + " VALUES ('체험회원', '체험회원', DATE '2000-01-01', ?, ?)", email, passwordEncoder.encode(password));
             }
         };
-    }
-
-    /** H2가 지원하지 않는 Oracle 문법(함수 기반 인덱스, IS JSON STRICT, POSIX 문자 클래스)만 바꾼다. */
-    private static String h2Schema() throws IOException {
-        String sql = new ClassPathResource("sql_query/schema.sql").getContentAsString(StandardCharsets.UTF_8)
-                .replace("\r\n", "\n");
-        sql = replace(sql, "IS JSON STRICT", "IS JSON");
-        sql = replace(sql, "'[^[:space:]]'", "'\\S'");
-        sql = replace(sql, "CREATE UNIQUE INDEX UQ_T_USER_ACTIVE_NICKNAME\n"
-                + "ON T_USER (CASE WHEN USER_IS_DELETED = 0 THEN USER_NICKNAME END);",
-                "ALTER TABLE T_USER ADD ACTIVE_NICKNAME VARCHAR2(100)"
-                        + " GENERATED ALWAYS AS (CASE WHEN USER_IS_DELETED = 0 THEN USER_NICKNAME END);\n"
-                        + "CREATE UNIQUE INDEX UQ_T_USER_ACTIVE_NICKNAME ON T_USER(ACTIVE_NICKNAME);");
-        sql = replace(sql, "CREATE UNIQUE INDEX UQ_REVIEW_USER_REQUEST ON T_DOCUMENT_REVIEW(\n"
-                + "    CASE WHEN REQUEST_ID IS NOT NULL THEN USER_NUM END, REQUEST_ID\n);",
-                "ALTER TABLE T_DOCUMENT_REVIEW ADD REQUEST_USER_NUM NUMBER(9)"
-                        + " GENERATED ALWAYS AS (CASE WHEN REQUEST_ID IS NOT NULL THEN USER_NUM END);\n"
-                        + "CREATE UNIQUE INDEX UQ_REVIEW_USER_REQUEST ON T_DOCUMENT_REVIEW(REQUEST_USER_NUM, REQUEST_ID);");
-        return replace(sql, "CREATE UNIQUE INDEX UQ_REVIEW_STR_ORDER ON T_REVIEW_STRENGTH(REVIEW_NUM, NVL(REVIEW_DOCUMENT_NUM, 0), DISPLAY_ORDER);",
-                "ALTER TABLE T_REVIEW_STRENGTH ADD ORDER_DOCUMENT_NUM NUMBER(18)"
-                        + " GENERATED ALWAYS AS (NVL(REVIEW_DOCUMENT_NUM, 0));\n"
-                        + "CREATE UNIQUE INDEX UQ_REVIEW_STR_ORDER ON T_REVIEW_STRENGTH(REVIEW_NUM, ORDER_DOCUMENT_NUM, DISPLAY_ORDER);");
-    }
-
-    private static String replace(String sql, String oracle, String h2) {
-        if (!sql.contains(oracle)) {
-            throw new IllegalStateException("schema.sql이 변경되어 내장 DB용 변환 규칙을 수정해야 합니다: " + oracle);
-        }
-        return sql.replace(oracle, h2);
     }
 }

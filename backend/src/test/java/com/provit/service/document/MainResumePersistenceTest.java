@@ -3,16 +3,11 @@ package com.provit.service.document;
 import static org.junit.Assert.*;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.*;
-import java.util.regex.Pattern;
 
 import org.junit.*;
-import org.junit.rules.TestName;
 import org.springframework.aop.framework.ProxyFactory;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
@@ -25,7 +20,7 @@ import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
 import com.provit.common.resolver.LoginUserArgumentResolver;
 import com.provit.controller.document.MainResumeController;
-import com.provit.dao.IsolatedJpa;
+import com.provit.dao.TestDatabase;
 import com.provit.dao.auth.UserDAO;
 import com.provit.dao.auth.impl.UserDAOImpl;
 import com.provit.dao.document.MainResumeDAO;
@@ -35,14 +30,9 @@ import com.provit.dto.document.MainResumeJobInfoDTO;
 import com.provit.service.document.impl.MainResumeServiceImpl;
 import com.provit.util.jwt.JwtProvider;
 
-public class OracleMainResumeTest {
-    @Rule
-    public final TestName testName = new TestName();
-    private final String prefix = "MRT" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-    private final Map<String, String> names = new LinkedHashMap<>();
-    private final List<String> tables = new ArrayList<>();
+public class MainResumePersistenceTest {
     private Connection connection;
-    private IsolatedJpa jpa;
+    private TestDatabase database;
     private UserDAO users;
     private MainResumeDAO dao;
     private MainResumeService service;
@@ -50,44 +40,8 @@ public class OracleMainResumeTest {
 
     @Before
     public void setup() throws Exception {
-        Assume.assumeTrue("Opt in with -Dprovit.oracle.mainResumeTests=true",
-                Boolean.getBoolean("provit.oracle.mainResumeTests"));
-        var properties = new Properties();
-        try (var reader = Files.newBufferedReader(Path.of("src/main/resources/database.properties"), StandardCharsets.UTF_8)) {
-            properties.load(reader);
-        }
-        var source = new DriverManagerDataSource(properties.getProperty("db.url"),
-                properties.getProperty("db.username"), properties.getProperty("db.password"));
-        var options = new Properties();
-        options.setProperty("oracle.net.CONNECT_TIMEOUT", "5000");
-        options.setProperty("oracle.jdbc.ReadTimeout", "10000");
-        source.setConnectionProperties(options);
-        connection = source.getConnection();
-        String schema = resource("sql_query/schema.sql");
-        for (String original : List.of("T_OCCUPATION", "T_JOB", "T_USER", "T_RESUME")) {
-            var matcher = Pattern.compile("CREATE TABLE " + original + " \\(.*?\\);", Pattern.DOTALL).matcher(schema);
-            assertTrue(matcher.find());
-            String ddl = matcher.group().replaceAll("DEFAULT SEQ_T_\\w+\\.NEXTVAL", "");
-            if (original.equals("T_USER") && !testName.getMethodName().equals("newSchemaSupportsDesignationAndDeleteReset")) {
-                ddl = ddl.replace("MAIN_RESUME_NUM      NUMBER(18),", "");
-            }
-            execute(ddl.substring(0, ddl.length() - 1));
-            tables.add(names.get(original));
-        }
-        String migration = resource("sql_query/migrate_user_main_resume.sql")
-                .replaceAll("(?m)^--.*$", "").replaceAll("(?m)^/\\s*$", "").trim();
-        if (testName.getMethodName().equals("newSchemaSupportsDesignationAndDeleteReset")) {
-            for (String sqlPattern : List.of("ALTER TABLE T_USER ADD CONSTRAINT FK_USER_MAIN_RESUME.*?;",
-                    "CREATE INDEX IDX_USER_MAIN_RESUME_NUM.*?;")) {
-                var matcher = Pattern.compile(sqlPattern, Pattern.DOTALL).matcher(schema);
-                assertTrue(matcher.find());
-                String ddl = matcher.group();
-                execute(ddl.substring(0, ddl.length() - 1));
-            }
-        } else {
-            execute(migration);
-            execute(migration);
-        }
+        database = new TestDatabase();
+        connection = database.connection();
         execute("INSERT INTO T_OCCUPATION VALUES ('2','IT개발·데이터')");
         execute("INSERT INTO T_JOB VALUES ('84','2','백엔드/서버개발')");
         for (int userNum : List.of(7, 8)) {
@@ -97,30 +51,21 @@ public class OracleMainResumeTest {
         execute("INSERT INTO T_RESUME (RESUME_NUM,USER_NUM,RESUME_TITLE,HIGHEST_LEVEL,OCCUPATION_CODE,JOB_CODE) VALUES (11,7,'first','대학교','2','84')");
         execute("INSERT INTO T_RESUME (RESUME_NUM,USER_NUM,RESUME_TITLE,HIGHEST_LEVEL) VALUES (3000000000,7,'second','대학교')");
         execute("INSERT INTO T_RESUME (RESUME_NUM,USER_NUM,RESUME_TITLE,HIGHEST_LEVEL) VALUES (22,8,'private','대학교')");
-        jpa = new IsolatedJpa(source, "org.hibernate.dialect.OracleDialect", names);
-        dao = jpa.dao(MainResumeDAO.class, MainResumeDAOImpl::new);
-        users = jpa.dao(UserDAO.class, UserDAOImpl::new);
-        transactions = jpa.transactionManager();
+        dao = database.dao(MainResumeDAO.class, MainResumeDAOImpl::new);
+        users = database.dao(UserDAO.class, UserDAOImpl::new);
+        transactions = database.transactionManager();
         service = transactional(dao);
     }
 
     @After
-    public void cleanup() throws Exception {
-        if (jpa != null) jpa.close();
-        if (connection == null) return;
-        try (var closing = connection) {
-            Collections.reverse(tables);
-            for (String table : tables) {
-                assertTrue(table.startsWith(prefix + "_"));
-                execute("DROP TABLE " + table + " CASCADE CONSTRAINTS PURGE");
-            }
-        }
+    public void closeDatabase() throws Exception {
+        if (database != null) database.close();
     }
 
     @Test
     public void authenticatedApiPersistsOnlyOwnedResumeAndReturnsJobCodes() throws Exception {
         var jwt = new JwtProvider(users);
-        ReflectionTestUtils.setField(jwt, "secretKeyPlain", "main-resume-oracle-test-key-32-bytes-long");
+        ReflectionTestUtils.setField(jwt, "secretKeyPlain", "main-resume-persist-test-key-32-bytes-long");
         ReflectionTestUtils.setField(jwt, "expirationTime", 60_000L);
         jwt.init();
         var cookies = new AuthCookieService();
@@ -155,7 +100,7 @@ public class OracleMainResumeTest {
     }
 
     @Test
-    public void newSchemaSupportsDesignationAndDeleteReset() throws Exception {
+    public void deletingMainResumeResetsDesignation() throws Exception {
         assertNull(storedMainResumeNum());
         assertNull(service.getMainResumeJobInfo(7));
         service.setMainResume(7, 11);
@@ -226,7 +171,7 @@ public class OracleMainResumeTest {
 
     private Long storedMainResumeNum() throws Exception {
         try (var statement = connection.createStatement();
-                var rows = statement.executeQuery("SELECT MAIN_RESUME_NUM FROM " + names.get("T_USER") + " WHERE USER_NUM=7")) {
+                var rows = statement.executeQuery("SELECT MAIN_RESUME_NUM FROM T_USER WHERE USER_NUM=7")) {
             assertTrue(rows.next());
             long number = rows.getLong(1);
             return rows.wasNull() ? null : number;
@@ -234,22 +179,6 @@ public class OracleMainResumeTest {
     }
 
     private void execute(String sql) throws Exception {
-        try (var statement = connection.createStatement()) { statement.execute(isolated(sql)); }
-    }
-
-    private String isolated(String text) {
-        var matcher = Pattern.compile("\\b(?:T_|FK_|IDX_)[A-Z_]+\\b").matcher(text);
-        var result = new StringBuffer();
-        while (matcher.find()) matcher.appendReplacement(result,
-                names.computeIfAbsent(matcher.group(), key -> prefix + "_" + names.size()));
-        matcher.appendTail(result);
-        return result.toString();
-    }
-
-    private String resource(String path) throws Exception {
-        try (var stream = getClass().getClassLoader().getResourceAsStream(path)) {
-            assertNotNull(stream);
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        try (var statement = connection.createStatement()) { statement.execute(sql); }
     }
 }

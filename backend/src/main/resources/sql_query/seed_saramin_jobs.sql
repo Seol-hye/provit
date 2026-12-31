@@ -2,6 +2,9 @@
 -- 사람인 OpenAPI 표준 직군/직무 시드 데이터 (Total: 21 직군, 2178 직무)
 -- ========================================================
 
+SET client_encoding = 'UTF8';
+BEGIN;
+
 -- 1. T_OCCUPATION (대분류 직군)
 INSERT INTO T_OCCUPATION (OCCUPATION_CODE, OCCUPATION_NAME) VALUES ('16', '기획·전략');
 INSERT INTO T_OCCUPATION (OCCUPATION_CODE, OCCUPATION_NAME) VALUES ('14', '마케팅·홍보·조사');

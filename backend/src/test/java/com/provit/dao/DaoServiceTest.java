@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -49,7 +50,7 @@ import com.provit.service.recruitment.RecruitmentService;
 import com.provit.service.study.StudyService;
 
 /** 트랜잭션, 행 잠금, 중복 키 처리처럼 서비스와 DB가 함께 동작해야 하는 부분을 검증한다. */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:dao-service;LOCK_TIMEOUT=20000;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = { "local.postgres.data-dir=", "local.postgres.port=0" })
 @ActiveProfiles("local")
 class DaoServiceTest {
 
@@ -219,6 +220,20 @@ class DaoServiceTest {
         issue.setSources(List.of(source));
         result.setConsistencyIssues(List.of(issue));
         return result;
+    }
+
+    @Test
+    void emptyStringsAreStoredAsNull() {
+        var post = new PostDTO();
+        post.setCategoryNum(1);
+        post.setUserNum(user("empty"));
+        post.setPostTitle("빈 내용");
+        post.setPostContent("");
+        posts.insertPost(post);
+        assertThat(jdbc.queryForObject("SELECT POST_CONTENT IS NULL FROM T_POST WHERE POST_NUM = ?", Boolean.class,
+                post.getPostNum())).isTrue();
+        post.setPostTitle("");
+        assertThatThrownBy(() -> posts.insertPost(post)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

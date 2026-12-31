@@ -35,7 +35,7 @@ import jakarta.persistence.Table;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "jwt.secret=test-only-secret-test-only-secret-1234",
-        "db.url=jdbc:oracle:thin:@localhost:1:none",
+        "db.url=jdbc:postgresql://localhost:1/none",
         "db.minIdle=0" })
 class ProvitApplicationTest {
 

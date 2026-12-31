@@ -16,17 +16,13 @@
 backend/src/main/resources/database.properties
 
 [파일 내용 (아래 내용을 복사해서 붙여넣으세요)]
-# Oracle 19c 데이터베이스 접속 정보
-db.driverClassName=oracle.jdbc.OracleDriver
+# PostgreSQL 데이터베이스 접속 정보
+db.driverClassName=org.postgresql.Driver
+db.url=jdbc:postgresql://localhost:5432/provit
 
-# JDBC URL (팀 공통 Oracle 19c 기본 SID는 orcl 입니다)
-# SID 방식:
-db.url=jdbc:oracle:thin:@localhost:1521:orcl
-# (혹시 본인 로컬 오라클이 서비스명 방식이면: jdbc:oracle:thin:@localhost:1521/orcl)
-
-# 본인의 오라클 계정 및 비밀번호 입력
-db.username=scott
-db.password=tiger
+# 본인의 PostgreSQL 계정 및 비밀번호 입력
+db.username=provit
+db.password=본인_비밀번호
 
 # 커넥션 풀 설정
 db.maxPoolSize=10

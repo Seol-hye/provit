@@ -24,7 +24,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 |---|---|
 | Backend | Java 17, Spring Boot 3.5.16 |
 | Web Server | Spring Boot 내장 Tomcat |
-| Database | Oracle Database 19c |
+| Database | PostgreSQL |
 | Persistence | Spring Data JPA (Hibernate), HikariCP |
 | Frontend | React 19, JavaScript, Vite |
 | Routing | React Router |
@@ -37,26 +37,27 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 ## 🔄 개인 전환 작업
 
-팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot와 Gradle, JPA 기반으로 전환했습니다.
+팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot, Gradle, JPA, PostgreSQL 기반으로 전환했습니다.
 
 | 구분 | 팀 프로젝트 | 전환 후 |
 |---|---|---|
 | Backend | Spring Framework MVC 5.3.39 | Spring Boot 3.5.16 |
 | Build Tool | Maven | Gradle |
 | Persistence | MyBatis (XML 매퍼) | JPA (Hibernate) |
+| Database | Oracle Database 19c | PostgreSQL |
 | Web Server | 외장 Tomcat 9 | 내장 Tomcat |
 | 설정 방식 | XML (`web.xml`, `root-context.xml`, `servlet-context.xml`) | `application.yml`, Java Config |
 | Servlet API | `javax.*` | `jakarta.*` |
 
 - 기존 API와 화면 동작을 유지하면서 전환
-- Oracle 설치 없이 실행할 수 있는 로컬 프로필(H2) 추가
-- 전환 전 MyBatis의 DAO 실행 결과를 기준으로 저장하고, JPA의 결과와 같은지 자동 테스트로 비교
+- DB를 설치하지 않아도 실행되는 로컬 프로필(내장 PostgreSQL) 추가
+- 전환 전 MyBatis의 DAO 실행 결과를 기준으로 저장하고, JPA와 PostgreSQL의 결과가 같은지 자동 테스트로 비교
 
 ---
 
 ## ▶ 실행 방법
 
-JDK 17과 Node.js가 필요하며, 로컬 프로필을 사용하면 Oracle 없이 실행할 수 있습니다. (Windows PowerShell 기준)
+JDK 17과 Node.js가 필요하며, 로컬 프로필을 사용하면 PostgreSQL을 설치하지 않아도 실행할 수 있습니다. (Windows PowerShell 기준)
 
 **1. 백엔드** (`http://localhost:8080`)
 
@@ -75,7 +76,24 @@ npm run dev
 
 - 체험용 계정은 `backend/src/main/resources/application-local.yml`에서 확인할 수 있습니다.
 - AI 모의 면접과 이력서 첨삭을 실행하려면 OpenAI API 키가 필요합니다.
-- Oracle을 사용할 때는 `backend/src/main/resources`의 설정 가이드에 따라 `database.properties`와 `api.properties`를 만든 뒤 `--args` 없이 실행합니다.
+- 로컬 프로필은 내장 PostgreSQL을 자동으로 실행하며, 처음 켤 때 테이블과 기본 데이터를 만듭니다. (처음에는 1분 정도 걸릴 수 있습니다)
+
+**직접 설치한 PostgreSQL을 사용할 때** (16 이상)
+
+1. `postgres` 계정으로 접속해 사용자와 DB를 만듭니다.
+
+   ```sql
+   CREATE ROLE provit LOGIN PASSWORD '본인_비밀번호';
+   CREATE DATABASE provit OWNER provit TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C';
+   ```
+
+2. `backend/src/main/resources/sql_query` 폴더에서 테이블과 기본 데이터를 만듭니다.
+
+   ```powershell
+   psql -U provit -d provit -v ON_ERROR_STOP=1 -f schema.sql -f seed_saramin_jobs.sql
+   ```
+
+3. `backend/src/main/resources`의 설정 가이드에 따라 `database.properties`와 `api.properties`를 만든 뒤 `--args` 없이 실행합니다.
 
 ---
 
@@ -152,7 +170,7 @@ Provit은 Spring Boot 기반 백엔드와 React 기반 프론트엔드를 분리
 | Axios | 프론트엔드와 백엔드 간 API 통신 |
 | Spring Boot | API 요청 처리 및 비즈니스 로직 연결 |
 | JPA (Hibernate) | 엔티티 매핑 및 데이터베이스 연동 |
-| Oracle Database | 사용자 및 서비스 데이터 관리 |
+| PostgreSQL | 사용자 및 서비스 데이터 관리 |
 | 내장 Tomcat | 백엔드 애플리케이션 실행 |
 
 ---

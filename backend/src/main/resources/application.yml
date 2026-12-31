@@ -8,9 +8,9 @@ spring:
       - optional:classpath:api.properties
 
   datasource:
-    driver-class-name: ${db.driverClassName:oracle.jdbc.OracleDriver}
-    url: ${db.url:jdbc:oracle:thin:@localhost:1521:orcl}
-    username: ${db.username:c##provit}
+    driver-class-name: ${db.driverClassName:org.postgresql.Driver}
+    url: ${db.url:jdbc:postgresql://localhost:5432/provit}
+    username: ${db.username:provit}
     password: ${db.password:1234}
     hikari:
       maximum-pool-size: ${db.maxPoolSize:10}
@@ -21,7 +21,7 @@ spring:
       initialization-fail-timeout: -1
 
   jpa:
-    database-platform: ${db.dialect:org.hibernate.dialect.OracleDialect}
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
     open-in-view: false
     hibernate:
       # 테이블은 sql_query/schema.sql로 관리

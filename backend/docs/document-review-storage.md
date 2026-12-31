@@ -4,27 +4,27 @@
 
 ## 요청 ID와 중복 실행 방지
 
-기존 DB에는 배포 전에 [migrate_document_review_request_id.sql](../src/main/resources/sql_query/migrate_document_review_request_id.sql)을 적용해야 한다. 신규 `schema.sql`과 첨삭 전용 DDL에는 같은 컬럼·인덱스가 포함되어 있다. 이 작업에서 실제 Oracle DB에는 실행하지 않았다.
+요청 ID 컬럼과 고유 인덱스는 [schema.sql](../src/main/resources/sql_query/schema.sql)에 포함되어 있다.
 
 `POST /api/document-reviews`는 UUID 형식의 `requestId`가 필수다. 서버는 소유자와 요청 ID로 기존 기록을 먼저 찾고, 같은 문서 번호·기준·추가 요청이면 `PROCESSING`, `COMPLETED`, `FAILED` 중 현재 상태와 저장된 결과를 반환한다. 원본 문서가 변경·삭제되어도 다시 읽거나 AI를 호출하지 않는다. 같은 ID의 조건이 달라지면 HTTP 409를 반환한다. 실패한 요청을 새로 실행하려면 사용자가 새 첨삭을 준비해 새로운 ID를 발급받아야 한다.
 
-`REQUEST_HASH`는 정규화한 문서 번호·선택 기준·직접 입력·추가 요청의 SHA-256이다. 직접 입력을 사용하지 않는 기준에서는 해당 값을 제외하고 입력의 앞뒤 공백과 빈 추가 요청을 정규화한다. 이 해시는 응답 JSON에 노출하지 않는다. 함수 기반 고유 인덱스 `UQ_REVIEW_USER_REQUEST`는 사용자별 동일 ID의 동시 INSERT를 차단한다. 충돌한 트랜잭션은 롤백한 뒤 기존 기록을 반환하므로 AI 호출과 자식 기록 저장은 최초 요청만 수행한다. AI 호출 중에는 DB 트랜잭션을 유지하지 않는다.
+`REQUEST_HASH`는 정규화한 문서 번호·선택 기준·직접 입력·추가 요청의 SHA-256이다. 직접 입력을 사용하지 않는 기준에서는 해당 값을 제외하고 입력의 앞뒤 공백과 빈 추가 요청을 정규화한다. 이 해시는 응답 JSON에 노출하지 않는다. 부분 고유 인덱스 `UQ_REVIEW_USER_REQUEST`는 사용자별 동일 ID의 동시 INSERT를 차단한다. 충돌한 트랜잭션은 롤백한 뒤 기존 기록을 반환하므로 AI 호출과 자식 기록 저장은 최초 요청만 수행한다. AI 호출 중에는 DB 트랜잭션을 유지하지 않는다.
 
 과거 기록은 `REQUEST_ID`, `REQUEST_HASH`를 모두 NULL로 유지하며 고유 인덱스에서 제외한다. 기존 행 삭제·재생성·임의 ID 부여는 하지 않는다. 기존 ID 없는 기록을 소급해서 중복 요청과 연결하지는 않는다.
 
 화면은 POST 전 요청 ID를 URL에, 재전송에 필요한 문서 번호와 설정을 탭의 `sessionStorage`에 보관한다. 새로고침하면 `GET /api/document-reviews/requests/{requestId}`로 본인 요청을 조회한다. 처리 중인 결과는 3초마다 GET으로 갱신하며, 조회 오류 시 자동 재전송하지 않는다. 사용자가 이어서 진행을 누르면 기존 기록을 먼저 조회하고 HTTP 404인 경우에만 보관한 동일 ID·입력을 POST한다. 요청 보관 실패 시 최초 POST도 실행하지 않는다. 이력서·자기소개서 본문과 PDF는 브라우저 복구 저장소에 복사하지 않는다.
 
-DDL: [document_review_schema.sql](../src/main/resources/sql_query/document_review_schema.sql). 기존 `T_USER`가 있는 Oracle 19c 스키마에 한 번 적용하는 별도 스크립트다. 기존 `schema.sql`과 `drop.sql`에는 통합하지 않았다. 2026-09-29 로컬 DB에서 6개 테이블·5개 시퀀스와 200자 입력 컬럼을 확인했다. 이미 적용한 DB에 CREATE 스크립트를 다시 실행하지 않는다.
+DDL: [schema.sql](../src/main/resources/sql_query/schema.sql)의 "3. AI 원클릭 첨삭 도메인". PostgreSQL 16 이상에서 실행한다. Oracle에서 사용하던 첨삭 전용 DDL과 마이그레이션 스크립트는 PostgreSQL 전환 때 `schema.sql`로 합쳐 제거했다.
 
 현재 구현은 **OpenAI Responses API 생성 1회로 첨삭과 취업 준비 추천을 받아 저장한다.** `MODEL_NAME = 'gpt-6-sol'`, effort `medium`, `PROMPT_VERSION = 'document-review-v4'`, `RESPONSE_VERSION = 3`, `resultSource = 'AI'`를 사용한다. 강점은 제목·원문·판단 이유·유지 또는 개선 문장을 가진 객체다. 과거 `dummy-document-review-*` 기록은 `DUMMY`로 표시하며 새 요청에는 더미 생성기를 사용하지 않는다. 실제 요청·검증·프롬프트는 [OpenAI 연결 문서](document-review-openai.md)를 참고한다.
 
-기존 DB에는 [migrate_document_review_preparation.sql](../src/main/resources/sql_query/migrate_document_review_preparation.sql)을 적용한다. `T_DOCUMENT_REVIEW.CAREER_PREPARATION_JSON` CLOB 컬럼과 JSON CHECK 제약만 추가하며 반복 실행할 수 있다. 신규 DB의 첨삭 DDL에는 이미 포함되어 있다. 기존 기록은 컬럼이 NULL인 채 유지하고 상세 응답의 `careerPreparation`도 null로 반환한다.
+취업 준비 추천은 `T_DOCUMENT_REVIEW.CAREER_PREPARATION_JSON`(TEXT, JSON CHECK 제약)에 저장한다. 추천이 없던 기록은 NULL이며 상세 응답의 `careerPreparation`도 null로 반환한다.
 
-2026-09-29 프로젝트에 설정된 로컬 Oracle에 추천 컬럼 마이그레이션을 적용했다. 강점 근거 확장에는 [migrate_document_review_evidence.sql](../src/main/resources/sql_query/migrate_document_review_evidence.sql)을 추가 적용한다. `T_REVIEW_STRENGTH`에 `STRENGTH_REASON`, `STRENGTH_SUGGESTION`, `STRENGTH_SOURCES_JSON` CLOB과 JSON CHECK를 추가하며 반복 실행할 수 있다. 로컬 Oracle에서 적용·반복 실행·컬럼 타입·제약과 기존 기록 수 보존을 확인했다. 기존 강점의 내용은 제목으로 반환하고 새 컬럼은 NULL인 상태를 유지한다. 실행 중인 Tomcat에는 백엔드 재빌드·재게시가 필요하다.
+강점 근거는 `T_REVIEW_STRENGTH`의 `STRENGTH_REASON`, `STRENGTH_SUGGESTION`, `STRENGTH_SOURCES_JSON`(TEXT, JSON CHECK 제약)에 저장한다. 근거가 없던 강점의 내용은 제목으로 반환하고 새 컬럼은 NULL인 상태를 유지한다.
 
 ## 별도 취업 준비 추천
 
-`careerPreparation`은 첨삭과 구분한 응답이다. 당시 이력서의 `occupationCode`, `occupationName`, `jobCode`, `jobName`과 `summary`, `coverageNote`, `recommendations[]`를 JSON 전체로 부모 기록에 보관한다. 추천 항목은 `category`(experience, skill, certification, qualification), `title`, `sources[]`, `reason`, `action`으로 구성한다. sources는 추천 판단의 관련 원문·문서·위치이며 미보유의 증거가 아니다. 관련 문장이 없으면 빈 배열과 원문 근거의 한계 설명을 허용한다. JPA가 CLOB으로 저장·조회하며 별도 테이블이나 DAO는 추가하지 않았다. 과거 JSON에 sources가 없으면 빈 배열로 읽는다.
+`careerPreparation`은 첨삭과 구분한 응답이다. 당시 이력서의 `occupationCode`, `occupationName`, `jobCode`, `jobName`과 `summary`, `coverageNote`, `recommendations[]`를 JSON 전체로 부모 기록에 보관한다. 추천 항목은 `category`(experience, skill, certification, qualification), `title`, `sources[]`, `reason`, `action`으로 구성한다. sources는 추천 판단의 관련 원문·문서·위치이며 미보유의 증거가 아니다. 관련 문장이 없으면 빈 배열과 원문 근거의 한계 설명을 허용한다. JPA가 TEXT로 저장·조회하며 별도 테이블이나 DAO는 추가하지 않았다. 과거 JSON에 sources가 없으면 빈 배열로 읽는다.
 
 AI가 선택한 이력서·자기소개서·PDF를 함께 검토해 현재 서류에 언급되지 않은 경험·기술·자격증·스펙을 0~8개 제안한다. 직군·직무 이름이 모두 없으면 추천을 비운다. 서버는 반환한 직군·직무가 이력서와 같은지, 항목 형식·분량과 제목 중복을 검증한다. 검토 범위와 PDF 읽기 제한은 coverageNote에 표시한다.
 
@@ -57,7 +57,7 @@ erDiagram
 | `T_REVIEW_CONSISTENCY` | `CONSISTENCY_NUM`, `REVIEW_NUM`, `DISPLAY_ORDER`, `ISSUE_TYPE`, `ISSUE_TITLE`, `RECOMMENDATION` | 내용 불일치·근거 보완·확인 필요와 개선 방향 |
 | `T_REVIEW_SOURCE` | `CONSISTENCY_NUM`, `DISPLAY_ORDER`, `REVIEW_NUM`, `REVIEW_DOCUMENT_NUM`, `SECTION_NAME`, `SOURCE_CONTENT`, `PAGE_NUMBER` | 일관성 항목별 비교 문서·위치·인용 원문·PDF 페이지 |
 
-식별자는 기존 프로젝트처럼 `NUMBER(18)`과 시퀀스를 사용하며 Java에서는 `Long`으로 매핑한다. `USER_NUM`은 기존 `T_USER.USER_NUM`과 같은 `NUMBER(9)`다. 긴 피드백과 원문은 `CLOB`, 정렬 순서는 1부터 시작하는 `NUMBER(9)`로 저장한다.
+식별자는 기존 프로젝트처럼 `NUMBER(18)`과 시퀀스를 사용하며 Java에서는 `Long`으로 매핑한다. `USER_NUM`은 기존 `T_USER.USER_NUM`과 같은 `NUMBER(9)`다. 긴 피드백과 원문은 `TEXT`, 정렬 순서는 1부터 시작하는 `NUMBER(9)`로 저장한다.
 
 ### 첨삭 기록
 
@@ -74,9 +74,9 @@ erDiagram
 | 성과·구체성 중심 | `evidence` |
 | 직접 입력 | `custom` |
 
-`CUSTOM_CRITERIA`는 `VARCHAR2(200 CHAR)`이며 `REVIEW_MODE = 'custom'`일 때만 필수다. DB CHECK 제약으로 NULL이나 공백 문자만 있는 직접 입력을 거부한다. 다른 기준에서는 NULL이어야 한다. 화면에서 다른 기준으로 전환할 때 유지되는 직접 입력 초안은 해당 요청에 저장하지 않는다.
+`CUSTOM_CRITERIA`는 `VARCHAR(200)`이며 `REVIEW_MODE = 'custom'`일 때만 필수다. DB CHECK 제약으로 NULL이나 공백 문자만 있는 직접 입력을 거부한다. 다른 기준에서는 NULL이어야 한다. 화면에서 다른 기준으로 전환할 때 유지되는 직접 입력 초안은 해당 요청에 저장하지 않는다.
 
-`INSTRUCTIONS`는 선택 입력인 추가 요청으로, 프론트와 동일한 `VARCHAR2(200 CHAR)`다. 서버는 두 입력의 길이를 각각 200자 이내로 검증하고 앞뒤 공백을 제거한다. 비어 있는 추가 요청은 Oracle의 빈 문자열 처리에 맞춰 NULL로 저장한다. 기존 다중 선택용 JSON 컬럼은 단일 선택 기준 컬럼으로 교체했다.
+`INSTRUCTIONS`는 선택 입력인 추가 요청으로, 프론트와 동일한 `VARCHAR(200)`다. 서버는 두 입력의 길이를 각각 200자 이내로 검증하고 앞뒤 공백을 제거한다. 비어 있는 추가 요청은 NULL로 저장한다. 기존 다중 선택용 JSON 컬럼은 단일 선택 기준 컬럼으로 교체했다.
 
 프론트 요청의 `reviewMode`, `customCriteria`, `instructions`를 각각 `REVIEW_MODE`, `CUSTOM_CRITERIA`, `INSTRUCTIONS`에 매핑한다. 저장된 기록 상세 조회에서도 이 세 값을 반환해 당시 요청 설정을 확인할 수 있게 한다.
 
@@ -92,7 +92,7 @@ erDiagram
 
 ### 강점과 일관성 근거
 
-`T_REVIEW_STRENGTH.REVIEW_DOCUMENT_NUM`이 NULL이면 전체 강점, 값이 있으면 해당 문서의 강점이다. 같은 기록·범위·표시 순서의 중복은 함수 기반 UNIQUE 인덱스로 막는다.
+`T_REVIEW_STRENGTH.REVIEW_DOCUMENT_NUM`이 NULL이면 전체 강점, 값이 있으면 해당 문서의 강점이다. 같은 기록·범위·표시 순서의 중복은 표현식 UNIQUE 인덱스로 막는다.
 
 강점의 `sources[]`는 문서 종류·항목·인용 원문·PDF 페이지를 JSON으로 저장한다. 새 AI 응답에는 실제 원문 근거가 1~3개 있어야 하고, 문서별 강점은 해당 문서만 인용한다. 과거 제목만 저장된 강점에는 근거와 설명을 새로 만들지 않는다.
 
@@ -109,7 +109,7 @@ erDiagram
 | `strengths[].title` | `T_REVIEW_STRENGTH.STRENGTH_CONTENT` |
 | `strengths[].reason` | `T_REVIEW_STRENGTH.STRENGTH_REASON` |
 | `strengths[].suggestion` | `T_REVIEW_STRENGTH.STRENGTH_SUGGESTION` |
-| `strengths[].sources[]` | `T_REVIEW_STRENGTH.STRENGTH_SOURCES_JSON` CLOB |
+| `strengths[].sources[]` | `T_REVIEW_STRENGTH.STRENGTH_SOURCES_JSON` TEXT |
 | `documentReviews.{resume,coverLetter,portfolio}.summary` | 해당 종류의 `T_REVIEW_DOCUMENT.DOCUMENT_SUMMARY` |
 | `documentReviews.*.strengths[]` | 해당 문서 번호의 `T_REVIEW_STRENGTH` |
 | `documentReviews.*.improvements[].section` | `T_REVIEW_IMPROVEMENT.SECTION_NAME` |
@@ -171,11 +171,10 @@ OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY;
 - 기존 Spring MVC/Tomcat 프로젝트를 다시 빌드·게시한 뒤 프론트의 **AI 첨삭 시작하기** 버튼을 사용한다. API 키는 `api.properties`의 `api.openai.key`에 설정한다.
 - `OpenAiDocumentReviewGeneratorTest`: 로컬 HTTP 서버로 단일 요청·고정 모델/effort, PDF 직접 첨부, 잘못된 형식·인용·직무·페이지·거절·불완전 응답·한도 오류를 검증하며 유료 API를 호출하지 않는다.
 - `DocumentReviewValidationTest`: 필수 번호·기준·200자 제한, 인증 누락, 서류 소유권, 목록 범위를 검증한다.
-- `OracleDocumentReviewPersistenceTest`: 실제 Oracle의 격리 테이블·시퀀스로 결과/JSON/PDF 보관본, 포트폴리오 생략, 과거 조회, 짧은 트랜잭션, 실패 기록·부분 결과 롤백과 REST 반환을 검증한다. 기존 테이블·데이터를 수정하지 않으며 테스트 객체는 종료 시 제거한다. `mvn -Dprovit.oracle.documentReviewTests=true -Dtest=OracleDocumentReviewPersistenceTest test`로 실행한다. 추가로 `-Dprovit.openai.documentReviewTests=true`를 지정하면 합성 문서·PDF로 실제 유료 API 호출 1회와 Oracle 저장·재조회도 실행한다. 기본 실행에서는 외부 API를 호출하지 않는다.
+- `DocumentReviewPersistenceTest`: 테스트용 내장 PostgreSQL로 결과/JSON/PDF 보관본, 포트폴리오 생략, 과거 조회, 짧은 트랜잭션, 실패 기록·부분 결과 롤백과 REST 반환을 검증한다. 기본 테스트에 포함되며 실제 DB를 사용하지 않는다. `.\gradlew.bat test -Dprovit.openai.documentReviewTests=true --tests "*DocumentReviewPersistenceTest"`로 실행하면 합성 문서·PDF로 실제 유료 API 호출 1회와 저장·재조회도 실행한다. 기본 실행에서는 외부 API를 호출하지 않는다.
 
-## Oracle 참고
+## PostgreSQL 참고
 
-- [Oracle 19c JSON 컬럼과 IS JSON 제약](https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/creating-a-table-with-a-json-column.html)
-- [Oracle 19c SQL/JSON 조건](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SQL-JSON-Conditions.html)
-- [Oracle 19c 외래 키 및 삭제 동작](https://docs.oracle.com/en/database/oracle/oracle-database/19/adfns/data-integrity.html)
-- [Oracle 19c 정규식 CHECK 제약](https://docs.oracle.com/en/database/oracle/oracle-database/19/adfns/regexp.html)
+- [IS JSON 조건](https://www.postgresql.org/docs/current/functions-json.html)
+- [부분 고유 인덱스](https://www.postgresql.org/docs/current/indexes-partial.html)
+- [외래 키와 삭제 동작](https://www.postgresql.org/docs/current/ddl-constraints.html)

@@ -31,7 +31,7 @@ DB 매핑은 다음과 같다.
 | `documentReviews.*.improvements[]` | `T_REVIEW_IMPROVEMENT` |
 | `consistencyIssues[]` | `T_REVIEW_CONSISTENCY` |
 | `consistencyIssues[].sources[]` | `T_REVIEW_SOURCE` |
-| `careerPreparation` | `T_DOCUMENT_REVIEW.CAREER_PREPARATION_JSON` CLOB |
+| `careerPreparation` | `T_DOCUMENT_REVIEW.CAREER_PREPARATION_JSON` TEXT |
 
 문서 종류는 저장 및 비교 근거에서 `cover-letter`, 결과의 문서별 키에서는 `coverLetter`다. `pageNumber`도 현재 Source DTO·DB 컬럼에 이미 있다. 포트폴리오가 없으면 `documentReviews.portfolio`는 `null`이다.
 
@@ -216,4 +216,4 @@ API 키는 기존 `src/main/resources/api.properties`의 `api.openai.key`를 사
 
 API 연결 제한은 10초, 전체 응답 제한은 120초, 프론트 POST 제한은 180초다. 배포 환경의 프록시 대기 제한도 180초 이상으로 맞춘다. 자동 재시도·JSON 복구 호출·모델 대체는 하지 않는다. 실패 응답은 `{ data: { message, reviewNum }, ... }` 형태이며 400(PDF 오류), 502(응답·검증 오류), 503(인증·한도·설정), 504(대기 초과), 500(DB 결과 저장 오류)를 사용한다. 실패·처리 중 기록은 완료 피드백과 구분하여 화면에 상태와 메시지를 표시한다.
 
-프로세스 강제 종료나 DB 장애로 실패 갱신도 불가능한 경우 PROCESSING이 남을 수 있다. 이 구현은 자동 복구·재생성을 수행하지 않으며 관리자가 상태를 확인해야 한다. 기존 DB에는 [강점 근거 마이그레이션](../src/main/resources/sql_query/migrate_document_review_evidence.sql)을 백엔드 게시 전에 적용한다. 로컬 Oracle에는 적용·반복 실행과 기존 기록 보존을 확인했다. 변경된 백엔드는 Tomcat에서 재빌드·재게시해야 한다. 과거 강점 문자열은 제목과 비어 있는 근거 필드를 가진 객체로 조회하며 과거에 없던 원문·이유·수정안을 만들어 채우지 않는다. 화면은 과거 문자열·제목만 있는 객체도 표시한다.
+프로세스 강제 종료나 DB 장애로 실패 갱신도 불가능한 경우 PROCESSING이 남을 수 있다. 이 구현은 자동 복구·재생성을 수행하지 않으며 관리자가 상태를 확인해야 한다. 과거 강점 문자열은 제목과 비어 있는 근거 필드를 가진 객체로 조회하며 과거에 없던 원문·이유·수정안을 만들어 채우지 않는다. 화면은 과거 문자열·제목만 있는 객체도 표시한다.
