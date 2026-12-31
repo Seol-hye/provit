@@ -52,6 +52,83 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 | 설정 방식 | XML (`web.xml`, `root-context.xml`, `servlet-context.xml`) | `application.yml`, Java Config |
 | Servlet API | `javax.*` | `jakarta.*` |
 
+### 왜 전환했나
+
+Spring Boot는 Spring Framework를 대신하는 별도 기술이 아니라, **Spring Framework를 더 쉽게 설정하고 실행하도록 돕는 도구**입니다. Controller, Service, 트랜잭션 같은 핵심 개념은 그대로 사용합니다.
+
+| 전환 | 기존 방식의 불편한 점 | 전환한 이유 |
+|---|---|---|
+| Spring Framework → Spring Boot | XML 설정 파일 3개를 직접 관리하고, Tomcat을 따로 설치해 WAR를 배포해야 함. Spring 5.3은 무료 지원이 끝남 | 자동 설정으로 설정을 줄이고, 내장 Tomcat으로 바로 실행하기 위해 |
+| Maven → Gradle | `pom.xml`이 243줄이고 라이브러리 버전을 대부분 직접 맞춰야 함 | 빌드 파일을 줄이고, 바뀐 부분만 다시 빌드하기 위해 |
+| MyBatis → JPA | 단순한 저장·수정도 SQL을 XML에 작성해야 함 | 테이블을 Java 객체로 다루고, DB에 맞는 SQL 생성을 Hibernate에 맡기기 위해 |
+| Oracle → PostgreSQL | DB 기능을 쓰려면 Oracle을 따로 설치해야 함 | 무료 오픈소스 DB를 사용하고, 설치 없이 내장 DB로 실행하기 위해 |
+| 직접 인증 검사 → Spring Security | 로그인 검사가 Controller마다 반복되어 빠뜨리기 쉬움 | 주소별 접근 권한을 한 파일에서 관리하기 위해 |
+| JavaScript → TypeScript | API 응답의 필드 이름이나 타입이 틀려도 실행해야 알 수 있음 | 잘못된 필드와 타입을 실행 전에 찾기 위해 |
+
+### 무엇이 달라졌나
+
+| 항목 | 전 | 후 |
+|---|---|---|
+| Spring 설정 | XML 3개, 185줄 | `application.yml` 69줄 + Java 설정 클래스 |
+| 빌드 파일 | `pom.xml` 243줄 | `build.gradle` 73줄 |
+| 실행 방법 | WAR를 만들어 외장 Tomcat에 배포 | `gradlew bootRun` 또는 `java -jar backend.jar` |
+| SQL | MyBatis XML 19개, 약 2,000줄 | 엔티티와 DAO의 JPQL (일부는 네이티브 SQL) |
+
+<details>
+<summary>코드로 비교하기</summary>
+
+**설정: Spring Framework → Spring Boot**
+
+```xml
+<!-- 전: root-context.xml — DB 연결 객체를 직접 등록 -->
+<bean id="dataSource" class="com.zaxxer.hikari.HikariDataSource" destroy-method="close">
+    <constructor-arg ref="hikariConfig" />
+</bean>
+<bean id="transactionManager" class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
+    <property name="dataSource" ref="dataSource" />
+</bean>
+```
+
+```yaml
+# 후: application.yml — 값만 적으면 Spring Boot가 객체를 만들어 등록
+spring:
+  datasource:
+    url: ${db.url:jdbc:postgresql://localhost:5432/provit}
+    username: ${db.username:provit}
+```
+
+**DB 접근: MyBatis → JPA**
+
+```xml
+<!-- 전: post-mapper.xml -->
+<update id="updateViewCount" parameterType="long">
+    UPDATE T_POST
+    SET VIEW_COUNT = VIEW_COUNT + 1
+    WHERE POST_NUM = #{postNum}
+</update>
+```
+
+```java
+// 후: PostDAOImpl.java — 테이블이 아니라 엔티티(Post)를 기준으로 작성
+execute("update Post p set p.viewCount = p.viewCount + 1 where p.postNum = :postNum", "postNum", postNum);
+```
+
+**인증: 직접 검사 → Spring Security**
+
+```java
+// 전: 로그인이 필요한 Controller 메서드마다 직접 검사
+if (userNum == null) return new ApiResponse<>(ResponseCode.AUTH_UNAUTHORIZED, null);
+```
+
+```java
+// 후: SecurityConfig.java — 주소별 규칙을 한곳에서 관리 (일부)
+.requestMatchers(path("/api/auth/me"), path("/api/community/**"), ...).authenticated()
+```
+
+</details>
+
+### 전환하면서 확인한 것
+
 - 기존 API와 화면 동작을 유지하면서 전환
 - DB를 설치하지 않아도 실행되는 로컬 프로필(내장 PostgreSQL) 추가
 - 전환 전 MyBatis의 DAO 실행 결과를 기준으로 저장하고, JPA와 PostgreSQL의 결과가 같은지 자동 테스트로 비교
