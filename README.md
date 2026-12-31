@@ -27,7 +27,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 | Web Server | Spring Boot 내장 Tomcat |
 | Database | PostgreSQL |
 | Persistence | Spring Data JPA (Hibernate), HikariCP |
-| Frontend | React 19, JavaScript, Vite |
+| Frontend | React 19, TypeScript, Vite |
 | Routing | React Router |
 | API Communication | Axios |
 | UI | Bootstrap 5, Lucide Icons |
@@ -38,7 +38,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 ## 🔄 개인 전환 작업
 
-팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot, Gradle, JPA, PostgreSQL, Spring Security 기반으로 전환했습니다.
+팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot, Gradle, JPA, PostgreSQL, Spring Security 기반으로, 프론트엔드는 TypeScript로 전환했습니다.
 
 | 구분 | 팀 프로젝트 | 전환 후 |
 |---|---|---|
@@ -47,6 +47,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 | Persistence | MyBatis (XML 매퍼) | JPA (Hibernate) |
 | Database | Oracle Database 19c | PostgreSQL |
 | Security | 컨트롤러마다 JWT 직접 검사 | Spring Security (`SecurityConfig`에서 접근 권한 관리) |
+| Frontend | React + JavaScript | React + TypeScript (strict) |
 | Web Server | 외장 Tomcat 9 | 내장 Tomcat |
 | 설정 방식 | XML (`web.xml`, `root-context.xml`, `servlet-context.xml`) | `application.yml`, Java Config |
 | Servlet API | `javax.*` | `jakarta.*` |
@@ -55,6 +56,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 - DB를 설치하지 않아도 실행되는 로컬 프로필(내장 PostgreSQL) 추가
 - 전환 전 MyBatis의 DAO 실행 결과를 기준으로 저장하고, JPA와 PostgreSQL의 결과가 같은지 자동 테스트로 비교
 - 모든 API를 로그인 상태별로 호출한 응답을 전환 전에 기록하고, Spring Security 적용 후에도 같은지 자동 테스트로 비교
+- 백엔드 DTO에 맞춰 API 요청·응답 타입을 정의하고(`frontend/src/types/api.ts`), 전환 전후의 빌드 결과물을 비교해 동작이 바뀌지 않았는지 확인
 
 ---
 
@@ -76,6 +78,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+타입 검사는 `npm run typecheck`, 테스트는 `npm test`로 실행합니다. (테스트는 Node.js 22.18 이상 필요)
 
 - 체험용 계정은 `backend/src/main/resources/application-local.yml`에서 확인할 수 있습니다.
 - AI 모의 면접과 이력서 첨삭을 실행하려면 OpenAI API 키가 필요합니다.

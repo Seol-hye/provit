@@ -6,9 +6,9 @@
 
 | 계층 | 현재 동작 | 확인 파일 |
 | --- | --- | --- |
-| 라우팅 | 로그인한 사용자의 `/document-review` SPA 화면 | [App.jsx](../../frontend/src/App.jsx) |
-| 화면 | 서류 선택 → 첨삭 기준 설정 → 결과 확인, 이력서·자기소개서 필수, 포트폴리오 선택 | [DocumentReview.jsx](../../frontend/src/pages/documentReview/DocumentReview.jsx) |
-| 요청 | `requestId`, 선택한 문서 번호와 `reviewMode`, `customCriteria`, `instructions`를 전송 | [documentReviewApi.js](../../frontend/src/api/documentReviewApi.js), [요청 DTO](../src/main/java/com/provit/dto/document/DocumentReviewRequestDTO.java) |
+| 라우팅 | 로그인한 사용자의 `/document-review` SPA 화면 | [App.tsx](../../frontend/src/App.tsx) |
+| 화면 | 서류 선택 → 첨삭 기준 설정 → 결과 확인, 이력서·자기소개서 필수, 포트폴리오 선택 | [DocumentReview.tsx](../../frontend/src/pages/documentReview/DocumentReview.tsx) |
+| 요청 | `requestId`, 선택한 문서 번호와 `reviewMode`, `customCriteria`, `instructions`를 전송 | [documentReviewApi.ts](../../frontend/src/api/documentReviewApi.ts), [요청 DTO](../src/main/java/com/provit/dto/document/DocumentReviewRequestDTO.java) |
 | Controller | `POST /api/document-reviews` → `createReview()`, HTTP 201과 저장된 상세 결과 반환 | [DocumentReviewController.java](../src/main/java/com/provit/controller/document/DocumentReviewController.java) |
 | Service | 요청·소유권 검증 → PROCESSING/원문 저장 → AI 호출 → 검증·결과 저장 → 상세 조회 | [DocumentReviewServiceImpl.java](../src/main/java/com/provit/service/document/impl/DocumentReviewServiceImpl.java) |
 | Generator | Java 17 HttpClient로 단일 Responses POST, PDF 직접 첨부, 스키마·인용·직무 검증 | [OpenAiDocumentReviewGenerator.java](../src/main/java/com/provit/service/document/generator/OpenAiDocumentReviewGenerator.java) |
