@@ -20,6 +20,16 @@ spring:
       # DB 연결이 실패해도 서버 기동이 중단되지 않도록 설정
       initialization-fail-timeout: -1
 
+  jpa:
+    database-platform: ${db.dialect:org.hibernate.dialect.OracleDialect}
+    open-in-view: false
+    hibernate:
+      # 테이블은 sql_query/schema.sql로 관리
+      ddl-auto: none
+    properties:
+      # DB가 꺼져 있어도 서버 기동이 중단되지 않도록 설정
+      "[hibernate.boot.allow_jdbc_metadata_access]": false
+
   mail:
     host: ${mail.host:smtp.gmail.com}
     port: ${mail.port:587}
@@ -57,8 +67,3 @@ server:
     encoding:
       charset: UTF-8
       force: true
-
-mybatis:
-  config-location: classpath:mybatis-config.xml
-  mapper-locations: classpath*:mappers/**/*.xml
-  type-aliases-package: com.provit.dto

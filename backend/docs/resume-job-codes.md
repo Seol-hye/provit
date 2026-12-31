@@ -1,7 +1,7 @@
 # 이력서별 지원 직군·직무
 
 `T_USER`에는 회원 기본 직군·직무를, `T_RESUME`에는 각 이력서의 지원 직군·직무를 관리한다. 두 테이블의 값은 서로 독립적이며 자동으로 동기화하지 않는다.
-회원가입 요청의 `occupationCode`, `jobCode`는 선택값이며 누락·공백은 NULL로 저장한다. 회원 DTO, 회원 조회 mapper와 회원가입 INSERT에 두 코드를 포함하고 회원가입·로그인·프로필 조회 응답에도 반환한다. 현재 회원가입 화면은 코드를 보내지 않아도 그대로 가입할 수 있다. 이력서 작성·수정의 필수 코드 검증은 유지한다.
+회원가입 요청의 `occupationCode`, `jobCode`는 선택값이며 누락·공백은 NULL로 저장한다. 회원 DTO, 회원 엔티티에 두 코드를 포함하고 회원가입·로그인·프로필 조회 응답에도 반환한다. 현재 회원가입 화면은 코드를 보내지 않아도 그대로 가입할 수 있다. 이력서 작성·수정의 필수 코드 검증은 유지한다.
 
 ## DB 적용
 
@@ -38,6 +38,6 @@
 
 ## AI 면접 요청
 
-면접 시작 요청은 기존대로 `resumeNum`을 전달한다. 서버가 해당 회원의 선택한 이력서를 조회하고 `T_OCCUPATION`, `T_JOB`을 JOIN하여 지원 분야를 결정한다. 회원 직군·직무 조회용 `UserJobPreferenceDTO`, `user_job_mapper.xml`, `InterviewDAO.selectUserJobPreferenceByUserNum`은 복구했지만 현재 AI 면접에서는 호출하지 않는다. AI 입력은 이력서의 지원 분야와 선택한 채용 공고를 사용한다.
+면접 시작 요청은 기존대로 `resumeNum`을 전달한다. 서버가 해당 회원의 선택한 이력서를 조회하고 `T_OCCUPATION`, `T_JOB`을 JOIN하여 지원 분야를 결정한다. 회원 직군·직무 조회용 `UserJobPreferenceDTO`, `InterviewDAO.selectUserJobPreferenceByUserNum`은 복구했지만 현재 AI 면접에서는 호출하지 않는다. AI 입력은 이력서의 지원 분야와 선택한 채용 공고를 사용한다.
 
 서류 질문, 4·5번 후속 질문, 최종 평가의 모든 AI 요청에 `occupationCode`, `occupation`, `jobCode`, `job`을 전달한다. `occupation`과 `job`은 DB에서 조회한 이름이다. 서류 텍스트와 공통 프롬프트도 선택한 이력서의 지원 분야를 반영한다. 기존 이력서에 코드가 없으면 서류에 명시된 사실만 사용하며 분야를 임의 추정하지 않는다.

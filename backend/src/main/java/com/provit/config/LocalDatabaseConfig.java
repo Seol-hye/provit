@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 
 import javax.sql.DataSource;
 
-import org.apache.ibatis.mapping.DatabaseIdProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
@@ -42,12 +41,6 @@ public class LocalDatabaseConfig {
         return initializer;
     }
 
-    /** 매퍼에서 databaseId="h2"로 표시한 SQL을 선택하게 한다. */
-    @Bean
-    DatabaseIdProvider databaseIdProvider() {
-        return dataSource -> "h2";
-    }
-
     @Bean
     @DependsOnDatabaseInitialization
     ApplicationRunner localDemoUser(DataSource dataSource, PasswordEncoder passwordEncoder,
@@ -78,7 +71,6 @@ public class LocalDatabaseConfig {
                 "ALTER TABLE T_DOCUMENT_REVIEW ADD REQUEST_USER_NUM NUMBER(9)"
                         + " GENERATED ALWAYS AS (CASE WHEN REQUEST_ID IS NOT NULL THEN USER_NUM END);\n"
                         + "CREATE UNIQUE INDEX UQ_REVIEW_USER_REQUEST ON T_DOCUMENT_REVIEW(REQUEST_USER_NUM, REQUEST_ID);");
-        sql = "CREATE ALIAS TO_NUMBER FOR \"java.lang.Long.valueOf(java.lang.String)\";\n" + sql;
         return replace(sql, "CREATE UNIQUE INDEX UQ_REVIEW_STR_ORDER ON T_REVIEW_STRENGTH(REVIEW_NUM, NVL(REVIEW_DOCUMENT_NUM, 0), DISPLAY_ORDER);",
                 "ALTER TABLE T_REVIEW_STRENGTH ADD ORDER_DOCUMENT_NUM NUMBER(18)"
                         + " GENERATED ALWAYS AS (NVL(REVIEW_DOCUMENT_NUM, 0));\n"

@@ -25,29 +25,19 @@ import java.util.regex.Pattern;
 
 import jakarta.servlet.http.Cookie;
 
-import org.apache.ibatis.builder.xml.XMLMapperBuilder;
-import org.apache.ibatis.mapping.Environment;
-import org.apache.ibatis.session.Configuration;
-import org.apache.ibatis.session.ExecutorType;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.apache.ibatis.session.SqlSessionFactoryBuilder;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
-import org.mybatis.spring.MyBatisExceptionTranslator;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.mybatis.spring.transaction.SpringManagedTransactionFactory;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.support.EncodedResource;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
-import org.springframework.jdbc.support.SQLStateSQLExceptionTranslator;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -57,6 +47,7 @@ import com.provit.common.GlobalExceptionHandler;
 import com.provit.common.auth.AuthCookieService;
 import com.provit.common.resolver.LoginUserArgumentResolver;
 import com.provit.controller.document.DocumentReviewController;
+import com.provit.dao.IsolatedJpa;
 import com.provit.dao.document.DocumentReviewDAO;
 import com.provit.dao.document.impl.DocumentReviewDAOImpl;
 import com.provit.dto.document.CoverLetterDTO;
@@ -78,8 +69,8 @@ public class OracleDocumentReviewPersistenceTest {
 	private DocumentReviewDAO dao;
 	private DocumentReviewService service;
 	private DocumentService documents;
-	private DataSourceTransactionManager transactionManager;
-	private SqlSessionFactory sessionFactory;
+	private IsolatedJpa jpa;
+	private PlatformTransactionManager transactionManager;
 	private ResumeDetailDTO resume;
 	private byte[] pdf = "%PDF-1.7\nportfolio snapshot".getBytes(StandardCharsets.US_ASCII);
 	private boolean documentsDeleted;
@@ -117,16 +108,9 @@ public class OracleDocumentReviewPersistenceTest {
 			statement.executeUpdate("INSERT INTO " + names.get("T_USER") + " (USER_NUM) VALUES (7)");
 			statement.executeUpdate("INSERT INTO " + names.get("T_USER") + " (USER_NUM) VALUES (8)");
 		}
-		var configuration = new Configuration(
-				new Environment("review-test", new SpringManagedTransactionFactory(), dataSource));
-		configuration.setMapUnderscoreToCamelCase(true);
-		String xml = isolatedSql(resource("/mappers/document/document_review_mapper.xml"));
-		try (var reader = new java.io.StringReader(xml)) {
-			new XMLMapperBuilder(reader, configuration, "review-test-mapper", configuration.getSqlFragments()).parse();
-		}
-		sessionFactory = new SqlSessionFactoryBuilder().build(configuration);
-		dao = new DocumentReviewDAOImpl(new SqlSessionTemplate(sessionFactory));
-		transactionManager = new DataSourceTransactionManager(dataSource);
+		jpa = new IsolatedJpa(dataSource, "org.hibernate.dialect.OracleDialect", names);
+		dao = jpa.dao(DocumentReviewDAO.class, DocumentReviewDAOImpl::new);
+		transactionManager = jpa.transactionManager();
 		transaction = new TransactionTemplate(transactionManager);
 		resume = new ResumeDetailDTO();
 		var resumeInfo = new ResumeDTO();
@@ -178,6 +162,8 @@ public class OracleDocumentReviewPersistenceTest {
 
 	@After
 	public void dropOnlyIsolatedObjects() throws Exception {
+		if (jpa != null)
+			jpa.close();
 		if (connection == null)
 			return;
 		try (var testConnection = connection) {
@@ -371,18 +357,6 @@ public class OracleDocumentReviewPersistenceTest {
 	@Test
 	public void concurrentAuthenticatedRequestsReuseOneOracleRecordAndGenerateOnce() throws Exception {
 		assertConcurrentAuthenticatedRequests(dao);
-	}
-
-	@Test
-	public void concurrentRequestsAlsoReuseRecordWithSqlStateExceptionTranslation() throws Exception {
-		// SQL-state fallback classifies Oracle ORA-00001 as
-		// DataIntegrityViolationException,
-		// rather than DuplicateKeyException. Exercise the real failing insert, not a
-		// fake DAO.
-		var translator = new MyBatisExceptionTranslator(SQLStateSQLExceptionTranslator::new, true);
-		var fallbackDAO = new DocumentReviewDAOImpl(
-				new SqlSessionTemplate(sessionFactory, ExecutorType.SIMPLE, translator));
-		assertConcurrentAuthenticatedRequests(fallbackDAO);
 	}
 
 	private void assertConcurrentAuthenticatedRequests(DocumentReviewDAO concurrentDAO) throws Exception {

@@ -25,7 +25,7 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 | Backend | Java 17, Spring Boot 3.5.16 |
 | Web Server | Spring Boot 내장 Tomcat |
 | Database | Oracle Database 19c |
-| Persistence | MyBatis, HikariCP |
+| Persistence | Spring Data JPA (Hibernate), HikariCP |
 | Frontend | React 19, JavaScript, Vite |
 | Routing | React Router |
 | API Communication | Axios |
@@ -37,19 +37,20 @@ AI 모의 면접과 면접 평가, 채용공고 검색 및 추천, 이력서 첨
 
 ## 🔄 개인 전환 작업
 
-팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot와 Gradle 기반으로 전환했습니다.
+팀 프로젝트는 Spring Framework와 Maven 기반으로 개발했으며, 프로젝트 종료 후 개인 저장소에서 Spring Boot와 Gradle, JPA 기반으로 전환했습니다.
 
 | 구분 | 팀 프로젝트 | 전환 후 |
 |---|---|---|
 | Backend | Spring Framework MVC 5.3.39 | Spring Boot 3.5.16 |
 | Build Tool | Maven | Gradle |
+| Persistence | MyBatis (XML 매퍼) | JPA (Hibernate) |
 | Web Server | 외장 Tomcat 9 | 내장 Tomcat |
 | 설정 방식 | XML (`web.xml`, `root-context.xml`, `servlet-context.xml`) | `application.yml`, Java Config |
 | Servlet API | `javax.*` | `jakarta.*` |
 
 - 기존 API와 화면 동작을 유지하면서 전환
 - Oracle 설치 없이 실행할 수 있는 로컬 프로필(H2) 추가
-- 외장 Tomcat에서만 동작하던 MyBatis 조건식 수정
+- 전환 전 MyBatis의 DAO 실행 결과를 기준으로 저장하고, JPA의 결과와 같은지 자동 테스트로 비교
 
 ---
 
@@ -150,7 +151,7 @@ Provit은 Spring Boot 기반 백엔드와 React 기반 프론트엔드를 분리
 | React | 사용자 화면 및 인터랙션 구현 |
 | Axios | 프론트엔드와 백엔드 간 API 통신 |
 | Spring Boot | API 요청 처리 및 비즈니스 로직 연결 |
-| MyBatis | 데이터베이스 연동 및 SQL 처리 |
+| JPA (Hibernate) | 엔티티 매핑 및 데이터베이스 연동 |
 | Oracle Database | 사용자 및 서비스 데이터 관리 |
 | 내장 Tomcat | 백엔드 애플리케이션 실행 |
 

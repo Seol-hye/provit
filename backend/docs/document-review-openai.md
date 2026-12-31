@@ -13,7 +13,7 @@
 | Service | 요청·소유권 검증 → PROCESSING/원문 저장 → AI 호출 → 검증·결과 저장 → 상세 조회 | [DocumentReviewServiceImpl.java](../src/main/java/com/provit/service/document/impl/DocumentReviewServiceImpl.java) |
 | Generator | Java 17 HttpClient로 단일 Responses POST, PDF 직접 첨부, 스키마·인용·직무 검증 | [OpenAiDocumentReviewGenerator.java](../src/main/java/com/provit/service/document/generator/OpenAiDocumentReviewGenerator.java) |
 | 결과 | 종합 요약·강점, 문서별 요약·강점·수정 제안, 일관성 문제·비교 근거 | [DocumentReviewResultDTO.java](../src/main/java/com/provit/dto/document/DocumentReviewResultDTO.java) |
-| DB | 6개 테이블에 요청·원문 보관본·결과를 저장 | [document_review_mapper.xml](../src/main/resources/mappers/document/document_review_mapper.xml), [저장 설계](document-review-storage.md) |
+| DB | 6개 테이블에 요청·원문 보관본·결과를 저장 | [DocumentReviewDAOImpl.java](../src/main/java/com/provit/dao/document/impl/DocumentReviewDAOImpl.java), [저장 설계](document-review-storage.md) |
 
 정상 실행의 OpenAI 생성 호출은 **1회**다. 기준과 추가 요청을 실제 입력에 반영한다. 포트폴리오는 PDFBox로 파일·암호·페이지 수를 확인한 뒤 원본 바이트를 같은 요청에 첨부한다. 더미 생성기로 대체하는 경로는 없다. 과거 `DUMMY` 기록과 정적 화면 예시는 그대로 구분해 표시한다.
 

@@ -2,18 +2,20 @@ package com.provit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Date;
 import java.util.Map;
+import java.util.regex.Pattern;
 
-import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -24,6 +26,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.provit.service.recruitment.RecruitmentService;
+
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Table;
 
 /**
  * DB 없이 실제 애플리케이션과 내장 Tomcat을 띄워 부트 설정을 검증한다.
@@ -41,7 +46,7 @@ class ProvitApplicationTest {
 
     @Autowired TestRestTemplate http;
     @Autowired ObjectMapper objectMapper;
-    @Autowired SqlSessionFactory sqlSessionFactory;
+    @Autowired EntityManagerFactory entityManagerFactory;
 
     @DynamicPropertySource
     static void uploadPaths(DynamicPropertyRegistry registry) {
@@ -50,11 +55,12 @@ class ProvitApplicationTest {
     }
 
     @Test
-    void mybatisUsesExistingSettingsAndMappers() {
-        var configuration = sqlSessionFactory.getConfiguration();
-        assertThat(configuration.isMapUnderscoreToCamelCase()).isTrue();
-        assertThat(configuration.isCallSettersOnNulls()).isTrue();
-        assertThat(configuration.getMappedStatementNames()).anyMatch(name -> name.startsWith("com.provit.mapper.UserMapper."));
+    void jpaStartsWithoutDatabaseAndMapsEveryTable() throws Exception {
+        String schema = new ClassPathResource("sql_query/schema.sql").getContentAsString(StandardCharsets.UTF_8);
+        var tables = Pattern.compile("CREATE TABLE (\\w+)").matcher(schema).results().map(match -> match.group(1)).toList();
+        var mapped = entityManagerFactory.getMetamodel().getEntities().stream()
+                .map(entity -> entity.getJavaType().getAnnotation(Table.class).name()).toList();
+        assertThat(mapped).containsExactlyInAnyOrderElementsOf(tables);
     }
 
     @Test

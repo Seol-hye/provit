@@ -107,8 +107,8 @@ public class RecruitmentServiceImpl implements RecruitmentService {
 		return purgedCount;
 	}
 
+	// 삭제와 저장을 각각의 트랜잭션으로 실행한다. 하나로 묶으면 중복 키 오류를 잡아도 전체가 롤백된다.
 	@Override
-	@Transactional
 	public JobScrapResponseDTO toggleJobScrap(long recruitmentNum, long userNum) {
 		log.info(">> [Service] 관심 공고 스크랩 토글 요청: recruitmentNum={}, userNum={}", recruitmentNum, userNum);
 

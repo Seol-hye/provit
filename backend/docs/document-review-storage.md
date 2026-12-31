@@ -24,7 +24,7 @@ DDL: [document_review_schema.sql](../src/main/resources/sql_query/document_revie
 
 ## 별도 취업 준비 추천
 
-`careerPreparation`은 첨삭과 구분한 응답이다. 당시 이력서의 `occupationCode`, `occupationName`, `jobCode`, `jobName`과 `summary`, `coverageNote`, `recommendations[]`를 JSON 전체로 부모 기록에 보관한다. 추천 항목은 `category`(experience, skill, certification, qualification), `title`, `sources[]`, `reason`, `action`으로 구성한다. sources는 추천 판단의 관련 원문·문서·위치이며 미보유의 증거가 아니다. 관련 문장이 없으면 빈 배열과 원문 근거의 한계 설명을 허용한다. MyBatis가 CLOB으로 저장·조회하며 별도 테이블이나 DAO는 추가하지 않았다. 과거 JSON에 sources가 없으면 빈 배열로 읽는다.
+`careerPreparation`은 첨삭과 구분한 응답이다. 당시 이력서의 `occupationCode`, `occupationName`, `jobCode`, `jobName`과 `summary`, `coverageNote`, `recommendations[]`를 JSON 전체로 부모 기록에 보관한다. 추천 항목은 `category`(experience, skill, certification, qualification), `title`, `sources[]`, `reason`, `action`으로 구성한다. sources는 추천 판단의 관련 원문·문서·위치이며 미보유의 증거가 아니다. 관련 문장이 없으면 빈 배열과 원문 근거의 한계 설명을 허용한다. JPA가 CLOB으로 저장·조회하며 별도 테이블이나 DAO는 추가하지 않았다. 과거 JSON에 sources가 없으면 빈 배열로 읽는다.
 
 AI가 선택한 이력서·자기소개서·PDF를 함께 검토해 현재 서류에 언급되지 않은 경험·기술·자격증·스펙을 0~8개 제안한다. 직군·직무 이름이 모두 없으면 추천을 비운다. 서버는 반환한 직군·직무가 이력서와 같은지, 항목 형식·분량과 제목 중복을 검증한다. 검토 범위와 PDF 읽기 제한은 coverageNote에 표시한다.
 
@@ -150,7 +150,7 @@ DB의 `cover-letter`는 응답을 조립할 때 `coverLetter` 키로 변환한�
 | `GET /api/document-reviews?offset=0&pageSize=20` | 본인 기록을 최신순으로 조회; offset은 0 이상, pageSize는 1~100 |
 | `GET /api/document-reviews/{reviewNum}` | 본인 기록의 요청 설정·선택 문서 정보·전체 결과 조회; 없거나 타인 기록이면 404 |
 
-서류 조회 DTO·DAO·Mapper, `DocumentService`, 파일 저장 서비스, JWT 처리와 공통 axios 클라이언트를 재사용했다. 새 코드는 첨삭 요청/응답 DTO 3개, 첨삭 전용 Controller·Service·DAO와 **Mapper XML 1개**다. 결과 항목은 응답 DTO의 내부 클래스를 재사용하며 테이블별 서비스나 Java Mapper 인터페이스를 추가하지 않았다. 삭제 및 보관 PDF 다운로드 API는 이번 범위에 포함하지 않는다.
+서류 조회 DTO·DAO, `DocumentService`, 파일 저장 서비스, JWT 처리와 공통 axios 클라이언트를 재사용했다. 새 코드는 첨삭 요청/응답 DTO 3개, 첨삭 전용 Controller·Service·DAO와 JPA 엔티티다. 결과 항목은 응답 DTO의 내부 클래스를 재사용하며 테이블별 서비스를 추가하지 않았다. 삭제 및 보관 PDF 다운로드 API는 이번 범위에 포함하지 않는다.
 
 목록 조회 예시:
 

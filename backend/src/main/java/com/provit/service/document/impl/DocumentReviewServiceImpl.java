@@ -96,8 +96,7 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
 		} catch (DataAccessException exception) {
 			if (!isDuplicateKeyViolation(exception))
 				throw exception;
-			// NOT_SUPPORTED can still bind a MyBatis session with the first empty
-			// lookup cached. Read after rollback in a fresh transaction/session.
+			// 중복 저장이 롤백된 뒤, 새 트랜잭션에서 먼저 저장된 기록을 다시 읽는다.
 			existing = transaction.execute(status -> reviewDAO.selectByRequestId(userNum, requestId));
 			if (existing == null)
 				throw exception;

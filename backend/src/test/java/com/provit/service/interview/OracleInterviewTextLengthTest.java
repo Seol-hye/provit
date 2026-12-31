@@ -9,17 +9,20 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
-import org.apache.ibatis.builder.xml.XMLMapperBuilder;
-import org.apache.ibatis.scripting.defaults.DefaultParameterHandler;
-import org.apache.ibatis.session.Configuration;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import com.provit.dao.IsolatedJpa;
+import com.provit.dao.interview.InterviewDAO;
+import com.provit.dao.interview.impl.InterviewDAOImpl;
 import com.provit.dto.interview.InterviewHistoryDTO;
 import com.provit.dto.interview.InterviewResultDTO;
 
@@ -30,7 +33,8 @@ public class OracleInterviewTextLengthTest {
     private final String resultTable = "ITXT_R_" + suffix;
     private boolean historyCreated;
     private boolean resultCreated;
-    private Configuration configuration;
+    private IsolatedJpa jpa;
+    private InterviewDAO dao;
 
     @Before
     public void createIsolatedTables() throws Exception {
@@ -61,21 +65,15 @@ public class OracleInterviewTextLengthTest {
                     + "PREVIOUS_COMPARISON VARCHAR2(500 BYTE), IMPROVEMENT_POINT VARCHAR2(500 BYTE), INTERVIEW_DATE DATE)");
             resultCreated = true;
         }
-        configuration = new Configuration();
-        for (String resource : List.of("/mappers/interview/interview_history_mapper.xml",
-                "/mappers/interview/interview_result_mapper.xml")) {
-            try (var stream = getClass().getResourceAsStream(resource)) {
-                assertNotNull(stream);
-                String xml = isolatedSql(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
-                try (var reader = new java.io.StringReader(xml)) {
-                    new XMLMapperBuilder(reader, configuration, resource, configuration.getSqlFragments()).parse();
-                }
-            }
-        }
+        jpa = new IsolatedJpa(new DriverManagerDataSource(properties.getProperty("db.url"), credentials),
+                "org.hibernate.dialect.OracleDialect",
+                Map.of("T_INTERVIEW_HISTORY", historyTable, "T_INTERVIEW_RESULT", resultTable));
+        dao = jpa.dao(InterviewDAO.class, em -> new InterviewDAOImpl(em, null));
     }
 
     @After
     public void dropOnlyCreatedTestTables() throws Exception {
+        if (jpa != null) jpa.close();
         if (connection == null) return;
         try (var testConnection = connection; var statement = testConnection.createStatement()) {
             try {
@@ -113,7 +111,7 @@ public class OracleInterviewTextLengthTest {
                 InterviewHistoryDTO.class.getMethod("setQuestion" + i, String.class).invoke(history, question);
                 InterviewHistoryDTO.class.getMethod("setAnswer" + i, String.class).invoke(history, answer);
             }
-            insert("com.provit.mapper.interview.InterviewHistoryMapper.insertInterviewHistory", history);
+            assertEquals(1, dao.insertInterviewHistory(history));
             for (int i = 1; i <= 5; i++) {
                 assertEquals(question, storedText(historyTable, "QUESTION" + i, id));
                 assertEquals(answer, storedText(historyTable, "ANSWER" + i, id));
@@ -155,16 +153,12 @@ public class OracleInterviewTextLengthTest {
         return sql.replace("T_INTERVIEW_HISTORY", historyTable).replace("T_INTERVIEW_RESULT", resultTable);
     }
 
-    private void insertResult(InterviewResultDTO result) throws Exception {
-        insert("com.provit.mapper.interview.InterviewResultMapper.insertInterviewResult", result);
-    }
-
-    private void insert(String id, Object dto) throws Exception {
-        var mappedStatement = configuration.getMappedStatement(id);
-        var boundSql = mappedStatement.getBoundSql(dto);
-        try (var statement = connection.prepareStatement(boundSql.getSql())) {
-            new DefaultParameterHandler(mappedStatement, dto, boundSql).setParameters(statement);
-            assertEquals(1, statement.executeUpdate());
+    private void insertResult(InterviewResultDTO result) throws SQLException {
+        try {
+            assertEquals(1, dao.insertInterviewResult(result));
+        } catch (DataAccessException exception) {
+            if (exception.getMostSpecificCause() instanceof SQLException cause) throw cause;
+            throw exception;
         }
     }
 

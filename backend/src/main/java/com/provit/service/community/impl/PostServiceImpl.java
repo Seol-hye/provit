@@ -105,7 +105,7 @@ public class PostServiceImpl implements PostService {
     @Override
     @org.springframework.transaction.annotation.Transactional
     public Long createPost(PostDTO postDto) {
-        // DB에 삽입 (MyBatis selectKey 기능으로 postDto에 생성된 PK가 담김)
+        // DB에 삽입 (시퀀스로 생성된 PK가 postDto에 담김)
         postDao.insertPost(postDto);
         return postDto.getPostNum();
     }
